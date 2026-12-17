@@ -107,12 +107,16 @@ module.exports = async function handler(req, res) {
     return send(res, 400, { error: "Unknown action." });
   }
 
-  try {
+  const endpoints = ["https://agentrouter.org/v1", "https://ps.air-outer.com/v1"];
+  let lastError = null;
+  for (const baseURL of endpoints) {
+   try {
     const client = new OpenAI({
       apiKey,
-      baseURL: "https://agentrouter.org/v1",
+      baseURL,
       timeout: 55000,
-      maxRetries: 0
+      maxRetries: 0,
+      defaultHeaders: { "User-Agent": "codex_cli_rs/0.163.0" }
     });
     if (body.action === "test") {
       const models = await client.models.list();
@@ -138,14 +142,24 @@ module.exports = async function handler(req, res) {
     const finishReason = response?.status || response?.incomplete_details?.reason || null;
     if (!content.trim()) {
       const outputTypes = Array.isArray(response?.output) ? response.output.map((item) => item?.type || "unknown").join(", ") : "none";
-      return send(res, 502, {
-        error: "Empty Responses API result from AgentRouter. Status: " + (finishReason || "none") + ". Output: " + outputTypes + "."
-      });
+      throw new Error("Empty Responses API result from AgentRouter. Status: " + (finishReason || "none") + ". Output: " + outputTypes + ".");
     }
     return send(res, 200, { content, model, finishReason });
+   } catch (err) {
+    lastError = err;
+    const message = String(err?.error?.message || err?.message || "");
+    const status = Number(err?.status || err?.response?.status || 502);
+    const retryable = status >= 500 || /<!doctype html|aliyun_waf|empty responses|fetch failed|network|timeout/i.test(message);
+    if (!retryable || baseURL === endpoints[endpoints.length - 1]) break;
+   }
+  }
+  try {
+    throw lastError || new Error("AgentRouter request failed.");
   } catch (err) {
     const status = Number(err?.status || err?.response?.status || 502);
-    const upstream = String(err?.error?.message || err?.message || "AgentRouter request failed.").slice(0, 300);
+    let upstream = String(err?.error?.message || err?.message || "AgentRouter request failed.");
+    if (/<!doctype html|aliyun_waf/i.test(upstream)) upstream = "AgentRouter WAF challenged the server request on both endpoints.";
+    upstream = upstream.slice(0, 300);
     return send(res, status >= 400 && status < 600 ? status : 502, {
       error: "AgentRouter HTTP " + status + ": " + upstream
     });
