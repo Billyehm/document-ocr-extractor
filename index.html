@@ -98,8 +98,6 @@ h3{font-size:1rem;margin:0 0 6px}
       <h2>API settings</h2>
       <span class="badge" id="apiStatusBadge">Not connected</span>
     </div>
-    <label for="apiBaseUrl">Base URL</label>
-    <input id="apiBaseUrl" class="mono" value="https://agentrouter.org/v1" autocomplete="off" spellcheck="false">
     <label for="apiModel">Model</label>
     <input id="apiModel" class="mono" value="deepseek-v4.1-flash" autocomplete="off" spellcheck="false">
     <label for="apiKey">AgentRouter API key</label>
@@ -275,6 +273,7 @@ function getApiSettings(){
   return {
     baseUrl: normalizeBaseUrl(saved.baseUrl||DEFAULT_BASE_URL),
     model: (saved.model||DEFAULT_MODEL).trim()||DEFAULT_MODEL,
+    tested: !!saved.tested,
     apiKey: (saved.apiKey||"").trim()
   };
 }
@@ -283,26 +282,26 @@ function refreshApiUI(){
   var s=getApiSettings();
   var badge=$("apiStatusBadge");
   if(badge){
-    badge.textContent=s.apiKey?"Connected":"Not connected";
-    badge.classList.toggle("ai", !!s.apiKey);
+    badge.textContent=s.apiKey?(s.tested?"Connected":"Key saved"):"No key";
+    badge.classList.toggle("ai", !!s.tested);
   }
   var engine=$("engineBadge");
   if(engine){
-    engine.textContent=s.apiKey?(s.model+" via AgentRouter"):"Browser OCR";
+    engine.textContent=s.apiKey?(s.model+" via AgentRouter proxy"):"Browser OCR";
     engine.classList.toggle("ai", !!s.apiKey);
   }
 }
 function loadApiSettingsForm(){
   var s=getApiSettings();
-  if($("apiBaseUrl")) $("apiBaseUrl").value=s.baseUrl;
   if($("apiModel")) $("apiModel").value=s.model;
   if($("apiKey")) $("apiKey").value=s.apiKey;
   refreshApiUI();
 }
 function readApiSettingsForm(){
   return {
-    baseUrl: normalizeBaseUrl($("apiBaseUrl").value),
+    baseUrl: DEFAULT_BASE_URL,
     model: ($("apiModel").value||"").trim()||DEFAULT_MODEL,
+    tested: false,
     apiKey: ($("apiKey").value||"").trim()
   };
 }
@@ -314,7 +313,7 @@ function persistApiSettings(s){
 $("saveApiBtn").addEventListener("click", function(){
   hideMsg($("apiMsg"));
   var s=readApiSettingsForm();
-  $("apiBaseUrl").value=s.baseUrl; $("apiModel").value=s.model;
+  $("apiModel").value=s.model;
   persistApiSettings(s);
   $("apiStatusLine").textContent="";
   if(s.apiKey){ showMsg($("apiMsg"), "Settings saved.", "success"); }
@@ -335,17 +334,15 @@ $("testApiBtn").addEventListener("click", async function(){
   persistApiSettings(s);
   this.disabled=true; $("apiStatusLine").textContent="Testing connection";
   try{
-    var res=await fetch(s.baseUrl+"/chat/completions", {
+    var res=await fetch("/api/agentrouter", {
       method:"POST",
-      headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.apiKey},
-      body: JSON.stringify({model:s.model, messages:[{role:"user", content:"Reply with OK"}], temperature:0, max_tokens:16})
+      headers:{"Content-Type":"application/json","x-agentrouter-key":s.apiKey},
+      body: JSON.stringify({action:"test", model:s.model})
     });
-    if(!res.ok){
-      var errText=""; try{ errText=await res.text(); }catch(e){}
-      throw new Error("HTTP "+res.status+(errText?": "+errText.slice(0,180):""));
-    }
-    var data=await res.json();
-    if(!data || !data.choices || !data.choices.length) throw new Error("Empty response from AgentRouter.");
+    var data=null; try{ data=await res.json(); }catch(e){}
+    if(!res.ok) throw new Error((data && data.error) || ("HTTP "+res.status));
+    if(!data || !data.content) throw new Error("Empty response from AgentRouter.");
+    s.tested=true; persistApiSettings(s);
     $("apiStatusLine").textContent="";
     showMsg($("apiMsg"), "Connection works. "+s.model+" responded.", "success");
   }catch(err){
@@ -537,38 +534,22 @@ function parseModelJson(content){
 async function runAIExtraction(blobs, defs, barEl, statusEl){
   var s=getApiSettings();
   if(!s.apiKey) throw new Error("No API key set.");
-  var content=[{type:"text", text:
-    "Read the document photo(s) in order and extract the fields below.\n" +
-    "Fields (use the exact keys):\n" +
-    defs.map(function(d){ return d.key+" = "+d.label; }).join("\n") +
-    "\n\nReturn ONLY valid JSON, no markdown, in this shape:\n" +
-    "{\"fields\": {\"<key>\": \"<value or Not found>\"}, \"fullText\": \"<all readable text from the photo(s), line by line>\"}\n" +
-    "Use \"Not found\" for any field that is not clearly readable. Do not guess values. Keep dates, numbers and names exactly as written."
-  }];
+  var images=[];
   for(var i=0;i<blobs.length;i++){
     statusEl.textContent="Preparing photo "+(i+1)+" of "+blobs.length;
-    var dataUrl=await photoToDataUrl(blobs[i]);
-    content.push({type:"image_url", image_url:{url:dataUrl}});
+    images.push(await photoToDataUrl(blobs[i]));
     barEl.style.width=Math.round(((i+1)/blobs.length)*30)+"%";
   }
   statusEl.textContent="Reading with "+s.model;
   barEl.style.width="45%";
-  var res=await fetch(s.baseUrl+"/chat/completions", {
+  var res=await fetch("/api/agentrouter", {
     method:"POST",
-    headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.apiKey},
-    body: JSON.stringify({model:s.model, messages:[{role:"user", content:content}], temperature:0, max_tokens:4096})
+    headers:{"Content-Type":"application/json","x-agentrouter-key":s.apiKey},
+    body: JSON.stringify({action:"extract", model:s.model, fields:defs.map(function(d){ return {key:d.key, label:d.label}; }), images:images})
   });
-  if(!res.ok){
-    var errText=""; try{ errText=await res.text(); }catch(e){}
-    throw new Error("AgentRouter HTTP "+res.status+(errText?": "+errText.slice(0,180):""));
-  }
-  var data=await res.json();
-  var msg=data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message : null;
-  var raw="";
-  if(msg){
-    if(typeof msg.content==="string") raw=msg.content;
-    else if(Array.isArray(msg.content)) raw=msg.content.map(function(p){ return (p && (p.text||""))||""; }).join("\n");
-  }
+  var data=null; try{ data=await res.json(); }catch(e){}
+  if(!res.ok) throw new Error((data && data.error) || ("AgentRouter HTTP "+res.status));
+  var raw=data && data.content ? String(data.content) : "";
   if(!raw) throw new Error("Empty response from AgentRouter.");
   barEl.style.width="85%";
   var parsed=parseModelJson(raw);
