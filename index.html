@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Document OCR Extractor Shareable</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{
+  --bg:#f2f5f4; --surface:#ffffff; --surface2:#e8efed; --ink:#12211d; --muted:#5a6d67; --line:#d3ddd9;
+  --teal:#0b6b4f; --teal-dark:#084c38; --teal-soft:#dff2e9; --amber:#b7791f; --amber-soft:#fdf0d0; --red:#b42318; --red-soft:#fde8e5;
+  --radius:16px; --shadow:0 6px 24px rgba(10,40,30,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0e1513; --surface:#17211e; --surface2:#1e2b27; --ink:#eef5f1; --muted:#9db3ab; --line:#2c3d37; --teal:#2fbf8f; --teal-dark:#25a377; --teal-soft:#173a2f; --amber-soft:#3a2f12; --red-soft:#3d1a16; --shadow:0 6px 24px rgba(0,0,0,.35); }
+}
+*{box-sizing:border-box}
+html{-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit}
+button,[role="button"],select,input:not([type="checkbox"]),textarea,label.file-btn{min-height:44px}
+button{cursor:pointer;border:0;border-radius:12px;padding:10px 16px;font-weight:700;transition:transform .08s ease, background .15s ease, box-shadow .15s ease}
+button:active,.card:active,.tab:active,.icon-btn:active{transform:scale(.96)}
+.btn-primary{background:var(--teal);color:#fff;width:100%}
+.btn-primary:active{background:var(--teal-dark)}
+.btn-secondary{background:var(--surface2);color:var(--ink);width:100%;border:1px solid var(--line)}
+.btn-ghost{background:transparent;color:var(--teal);border:1px solid var(--line)}
+.btn-danger{background:var(--red-soft);color:var(--red);width:100%}
+.btn-small{width:auto;padding:8px 14px;font-size:.9rem;min-height:40px}
+input,select,textarea{width:100%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:11px 12px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--teal)}
+textarea{resize:vertical;line-height:1.5}
+label{display:block;font-weight:700;font-size:.92rem;margin:14px 0 6px}
+.mono{font-family:"IBM Plex Mono",monospace;font-size:.85rem}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 40px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 14px}
+.topbar .user{font-weight:800;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px;transition:transform .08s ease}
+h1{font-size:1.55rem;line-height:1.15;margin:6px 0 4px;letter-spacing:-.02em}
+h2{font-size:1.15rem;margin:0 0 10px;letter-spacing:-.01em}
+h3{font-size:1rem;margin:0 0 6px}
+.msg{border-radius:12px;padding:11px 12px;font-weight:700;font-size:.92rem;margin:10px 0;display:none}
+.msg.show{display:block}
+.msg.error{background:var(--red-soft);color:var(--red)}
+.msg.success{background:var(--teal-soft);color:var(--teal-dark)}
+@media (prefers-color-scheme: dark){ .msg.success{color:#7fe3bd} }
+.tabs{display:flex;gap:8px;background:var(--surface2);padding:5px;border-radius:14px;margin:14px 0}
+.tab{flex:1;background:transparent;color:var(--muted);border-radius:10px}
+.tab.active{background:var(--surface);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.count{display:inline-block;background:var(--teal);color:#fff;border-radius:999px;padding:1px 8px;font-size:.78rem;margin-left:6px;vertical-align:2px}
+.slot{border:1.5px dashed var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--surface)}
+.slot.filled{border-style:solid;border-color:var(--teal)}
+.slot-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.slot-title{font-weight:800}
+.slot img{width:100%;max-height:300px;object-fit:contain;border-radius:10px;margin-top:10px;background:#00000010;display:none}
+.slot img.show{display:block}
+.file-row{display:flex;gap:8px;margin-top:10px}
+.file-btn{flex:1;display:flex;align-items:center;justify-content:center;background:var(--teal-soft);color:var(--teal-dark);border-radius:12px;padding:10px;font-weight:800;cursor:pointer;transition:transform .08s ease;text-align:center}
+@media (prefers-color-scheme: dark){ .file-btn{color:#7fe3bd} }
+.file-btn:active{transform:scale(.96)}
+.file-btn input{display:none}
+.progress{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden;margin-top:12px;display:none}
+.progress.show{display:block}
+.progress i{display:block;height:100%;background:var(--teal);width:0%;transition:width .2s}
+.status-line{font-weight:700;font-size:.9rem;color:var(--muted);margin-top:8px;min-height:1.2em}
+.field-row{margin-bottom:2px}
+.field-row label{margin-top:10px}
+.record-card{cursor:pointer}
+.record-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.record-name{font-weight:800;font-size:1.02rem;line-height:1.3;word-break:break-word}
+.record-meta{color:var(--muted);font-size:.86rem;font-weight:600;margin-top:3px;line-height:1.45}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:800;background:var(--amber-soft);color:var(--amber);white-space:nowrap}
+.badge.imported{background:var(--teal-soft);color:var(--teal-dark)}
+.badge.ai{background:var(--teal-soft);color:var(--teal-dark)}
+@media (prefers-color-scheme: dark){ .badge.ai{color:#7fe3bd} }
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.card-head h2{margin-bottom:0}
+.thumbs{display:flex;gap:8px;margin-top:10px}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.detail-img{width:100%;border-radius:12px;border:1px solid var(--line);margin:8px 0 4px;background:#00000008}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+.actions{display:grid;gap:10px;margin-top:14px}
+.search-row{margin:4px 0 12px}
+.hidden{display:none !important}
+.empty{ text-align:center;padding:28px 10px;color:var(--muted)}
+.divider{height:1px;background:var(--line);margin:16px 0}
+.auth-wrap{max-width:420px;margin:0 auto;padding:28px 16px 40px}
+.logo-mark{width:52px;height:52px;border-radius:14px;background:var(--teal);display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;font-weight:800}
+</style>
+</head>
+<body>
+
+<div id="authView" class="auth-wrap">
+  <div class="logo-mark">Aa</div>
+  <h1 id="authTitle">Create account</h1>
+  <div id="authMsg" class="msg"></div>
+
+  <form id="createForm">
+    <label for="cUser">Username</label>
+    <input id="cUser" autocomplete="username" required>
+    <label for="cPass">Password</label>
+    <input id="cPass" type="password" autocomplete="new-password" required>
+    <label for="cPass2">Confirm password</label>
+    <input id="cPass2" type="password" autocomplete="new-password" required>
+    <div style="height:16px"></div>
+    <button class="btn-primary" type="submit">Create account</button>
+  </form>
+
+  <form id="loginForm" class="hidden">
+    <label for="lUser">Username</label>
+    <input id="lUser" autocomplete="username" required>
+    <label for="lPass">Password</label>
+    <input id="lPass" type="password" autocomplete="current-password" required>
+    <div style="height:16px"></div>
+    <button class="btn-primary" type="submit">Login</button>
+  </form>
+</div>
+
+<div id="appView" class="wrap hidden">
+  <div class="topbar">
+    <div class="user" id="currentUser"></div>
+    <button class="btn-ghost btn-small" id="logoutBtn" type="button">Logout</button>
+  </div>
+
+  <div class="card" id="apiCard">
+    <div class="card-head">
+      <h2>API settings</h2>
+      <span class="badge" id="apiStatusBadge">Not connected</span>
+    </div>
+    <label for="apiBaseUrl">Base URL</label>
+    <input id="apiBaseUrl" class="mono" value="https://agentrouter.org/v1" autocomplete="off" spellcheck="false">
+    <label for="apiModel">Model</label>
+    <input id="apiModel" class="mono" value="deepseek-v4.1-flash" autocomplete="off" spellcheck="false">
+    <label for="apiKey">AgentRouter API key</label>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-...">
+    <div id="apiMsg" class="msg"></div>
+    <div class="actions">
+      <button class="btn-primary" id="saveApiBtn" type="button">Save settings</button>
+      <div class="grid2">
+        <button class="btn-secondary" id="testApiBtn" type="button">Test connection</button>
+        <button class="btn-secondary" id="removeApiBtn" type="button">Remove key</button>
+      </div>
+    </div>
+    <div class="status-line" id="apiStatusLine"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>New scan</h2>
+      <span class="badge" id="engineBadge">Browser OCR</span>
+    </div>
+    <label for="presetSelect">Document type</label>
+    <select id="presetSelect"></select>
+
+    <div id="customWrap" class="hidden">
+      <label for="customFields">Custom fields</label>
+      <textarea id="customFields" rows="4" placeholder="One field per line"></textarea>
+    </div>
+
+    <div id="slots"></div>
+
+    <div class="progress" id="ocrProgress"><i id="ocrBar"></i></div>
+    <div class="status-line" id="ocrStatus"></div>
+    <div id="scanMsg" class="msg"></div>
+    <div style="height:8px"></div>
+    <button class="btn-primary" id="runOcrBtn" type="button">Extract text</button>
+
+    <div id="resultWrap" class="hidden">
+      <div class="divider"></div>
+      <h2>Extracted fields</h2>
+      <div id="fieldEditors"></div>
+      <label for="fullTextEdit">Full text</label>
+      <textarea id="fullTextEdit" rows="8" class="mono"></textarea>
+      <div class="actions">
+        <button class="btn-primary" id="saveScanBtn" type="button">Save to Scanned</button>
+        <button class="btn-secondary" id="clearScanBtn" type="button">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabScanned" type="button">Scanned<span class="count" id="countScanned">0</span></button>
+    <button class="tab" id="tabImported" type="button">Imported<span class="count" id="countImported">0</span></button>
+  </div>
+
+  <div class="search-row">
+    <input id="searchInput" type="search" placeholder="Search name or folder number">
+  </div>
+
+  <div id="listWrap"></div>
+
+  <div id="detailWrap" class="hidden">
+    <div class="card">
+      <div class="record-top">
+        <h2 id="detailTitle">Record</h2>
+        <button class="btn-ghost btn-small" id="closeDetailBtn" type="button">Close</button>
+      </div>
+      <div id="detailImages"></div>
+      <div id="detailFields"></div>
+      <label for="detailText">Full text</label>
+      <textarea id="detailText" rows="8" class="mono"></textarea>
+      <div id="detailMsg" class="msg"></div>
+      <div class="actions">
+        <button class="btn-primary" id="saveDetailBtn" type="button">Save changes</button>
+        <button class="btn-secondary" id="rerunBtn" type="button">Re-run extraction</button>
+        <div class="grid2">
+          <button class="btn-secondary" id="copyBtn" type="button">Copy details</button>
+          <button class="btn-secondary" id="zipBtn" type="button">Download ZIP</button>
+        </div>
+        <button class="btn-danger" id="deleteBtn" type="button">Delete</button>
+      </div>
+      <div class="progress" id="detailProgress"><i id="detailBar"></i></div>
+      <div class="status-line" id="detailStatus"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var AUTH_KEY = "ocr_shareable_auth_v1";
+var SESSION_KEY = "ocr_shareable_session_v1";
+var API_SETTINGS_KEY = "ocr_shareable_agentrouter_v1";
+var DEFAULT_BASE_URL = "https://agentrouter.org/v1";
+var DEFAULT_MODEL = "deepseek-v4.1-flash";
+var DB_NAME = "ocr-shareable-db";
+var DB_VER = 1;
+
+var PATIENT_FIELDS = [
+  {key:"insurance_company", label:"Insurance company", patterns:["insurance company","insurance","insurer","hmo"]},
+  {key:"surname", label:"Surname", patterns:["surname","last name","family name"]},
+  {key:"first_name", label:"First name", patterns:["first name","given name","other names","other name"]},
+  {key:"hospital_number", label:"Hospital number", patterns:["hospital number","hospital no","hosp no","hosp. no"]},
+  {key:"folder_number", label:"Folder number", patterns:["folder number","folder no","file number","file no"]},
+  {key:"date_of_birth", label:"Date of birth", patterns:["date of birth","dob","d.o.b","birth date"]},
+  {key:"age", label:"Age", patterns:["age"]},
+  {key:"sex", label:"Sex", patterns:["sex","gender"]},
+  {key:"occupation", label:"Occupation", patterns:["occupation","job"]},
+  {key:"place_of_origin", label:"Place of origin", patterns:["place of origin","state of origin","origin","home town","hometown"]},
+  {key:"tribe", label:"Tribe", patterns:["tribe","ethnic"]},
+  {key:"religion", label:"Religion", patterns:["religion","faith"]},
+  {key:"address", label:"Address", patterns:["address","residential address","home address"]},
+  {key:"telephone", label:"Telephone", patterns:["telephone","phone","tel","mobile","contact number"]},
+  {key:"nok_name", label:"Next of kin name", patterns:["next of kin name","next of kin","nok name","name of next of kin"]},
+  {key:"nok_relationship", label:"Next of kin relationship", patterns:["relationship","relation"]},
+  {key:"nok_address", label:"Next of kin address", patterns:["next of kin address","nok address","address of next of kin"]},
+  {key:"nok_telephone", label:"Next of kin telephone", patterns:["next of kin telephone","next of kin phone","nok telephone","nok phone"]}
+];
+
+var PRESETS = {
+  patient_folder: {label:"Patient folder", photos:2, photoLabels:["Page 1 - front page","Page 2 - back leaf of the front page"], fields:PATIENT_FIELDS},
+  patient_cover: {label:"Patient folder - cover", photos:1, photoLabels:["Cover page"], fields:PATIENT_FIELDS.slice(0,8)},
+  patient_page2: {label:"Patient records - page 2", photos:1, photoLabels:["Page 2"], fields:PATIENT_FIELDS.slice(8)},
+  invoice: {label:"Invoice / receipt", photos:1, photoLabels:["Document photo"], fields:[
+    {key:"vendor_name", label:"Vendor name", patterns:["vendor","company","business","from","seller","store"]},
+    {key:"invoice_number", label:"Invoice number", patterns:["invoice number","invoice no","receipt number","receipt no","inv no"]},
+    {key:"date", label:"Date", patterns:["date","issued"]},
+    {key:"subtotal", label:"Subtotal", patterns:["subtotal","sub total"]},
+    {key:"tax", label:"Tax", patterns:["tax","vat"]},
+    {key:"total", label:"Total", patterns:["total","amount due","grand total","balance due"]},
+    {key:"payment_method", label:"Payment method", patterns:["payment method","paid by","payment"]}
+  ]},
+  id_document: {label:"ID document", photos:1, photoLabels:["Document photo"], fields:[
+    {key:"full_name", label:"Full name", patterns:["full name","name","surname"]},
+    {key:"id_number", label:"ID number", patterns:["id number","document number","card number","nin","passport number"]},
+    {key:"date_of_birth", label:"Date of birth", patterns:["date of birth","dob","birth"]},
+    {key:"nationality", label:"Nationality", patterns:["nationality","country"]},
+    {key:"sex", label:"Sex", patterns:["sex","gender"]},
+    {key:"expiry_date", label:"Expiry date", patterns:["expiry","expires","valid until","expiry date"]}
+  ]},
+  bank_document: {label:"Bank document", photos:1, photoLabels:["Document photo"], fields:[
+    {key:"bank_name", label:"Bank name", patterns:["bank","bank name"]},
+    {key:"account_name", label:"Account name", patterns:["account name","customer name","name"]},
+    {key:"account_number", label:"Account number", patterns:["account number","account no","acct no"]},
+    {key:"statement_date", label:"Statement date", patterns:["statement date","date","period"]},
+    {key:"opening_balance", label:"Opening balance", patterns:["opening balance","balance brought forward","opening"]},
+    {key:"closing_balance", label:"Closing balance", patterns:["closing balance","closing","final balance"]}
+  ]},
+  custom: {label:"Custom fields", photos:1, photoLabels:["Document photo"], fields:[]}
+};
+
+var state = {
+  preset: "patient_folder",
+  pendingBlobs: [null, null],
+  pendingNames: ["", ""],
+  currentFields: {},
+  currentFullText: "",
+  activeTab: "scanned",
+  records: [],
+  detailId: null,
+  search: ""
+};
+
+function $(id){ return document.getElementById(id); }
+function showMsg(el, text, type){ el.textContent = text; el.className = "msg show " + (type||"error"); }
+function hideMsg(el){ el.className = "msg"; el.textContent=""; }
+
+function randomSalt(){
+  var arr = new Uint8Array(16); crypto.getRandomValues(arr);
+  return Array.from(arr).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
+}
+async function hashText(text){
+  if(window.crypto && crypto.subtle){
+    var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
+  }
+  var h=0; for(var i=0;i<text.length;i++){ h=((h<<5)-h+text.charCodeAt(i))|0; } return "fallback"+h;
+}
+function getAuth(){ try{ var raw=localStorage.getItem(AUTH_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
+function setAuth(obj){ localStorage.setItem(AUTH_KEY, JSON.stringify(obj)); }
+function isLoggedIn(){ return sessionStorage.getItem(SESSION_KEY)==="1"; }
+
+function normalizeBaseUrl(v){
+  var s=(v||"").trim().replace(/\/+$/,"");
+  if(!s) s=DEFAULT_BASE_URL;
+  if(s.slice(-17)==="/chat/completions") s=s.slice(0,-17).replace(/\/+$/,"");
+  return s;
+}
+function getApiSettings(){
+  var saved=null;
+  try{ var raw=localStorage.getItem(API_SETTINGS_KEY); if(raw) saved=JSON.parse(raw); }catch(e){}
+  saved=saved||{};
+  return {
+    baseUrl: normalizeBaseUrl(saved.baseUrl||DEFAULT_BASE_URL),
+    model: (saved.model||DEFAULT_MODEL).trim()||DEFAULT_MODEL,
+    apiKey: (saved.apiKey||"").trim()
+  };
+}
+function hasApiKey(){ return !!getApiSettings().apiKey; }
+function refreshApiUI(){
+  var s=getApiSettings();
+  var badge=$("apiStatusBadge");
+  if(badge){
+    badge.textContent=s.apiKey?"Connected":"Not connected";
+    badge.classList.toggle("ai", !!s.apiKey);
+  }
+  var engine=$("engineBadge");
+  if(engine){
+    engine.textContent=s.apiKey?(s.model+" via AgentRouter"):"Browser OCR";
+    engine.classList.toggle("ai", !!s.apiKey);
+  }
+}
+function loadApiSettingsForm(){
+  var s=getApiSettings();
+  if($("apiBaseUrl")) $("apiBaseUrl").value=s.baseUrl;
+  if($("apiModel")) $("apiModel").value=s.model;
+  if($("apiKey")) $("apiKey").value=s.apiKey;
+  refreshApiUI();
+}
+function readApiSettingsForm(){
+  return {
+    baseUrl: normalizeBaseUrl($("apiBaseUrl").value),
+    model: ($("apiModel").value||"").trim()||DEFAULT_MODEL,
+    apiKey: ($("apiKey").value||"").trim()
+  };
+}
+function persistApiSettings(s){
+  try{ localStorage.setItem(API_SETTINGS_KEY, JSON.stringify(s)); }catch(e){}
+  refreshApiUI();
+}
+
+function refreshAuthView(){
+  var auth = getAuth();
+  if(auth && auth.username){
+    $("authTitle").textContent = "Login";
+    $("createForm").classList.add("hidden");
+    $("loginForm").classList.remove("hidden");
+  } else {
+    $("authTitle").textContent = "Create account";
+    $("createForm").classList.remove("hidden");
+    $("loginForm").classList.add("hidden");
+  }
+}
+function enterApp(){
+  var auth = getAuth();
+  $("currentUser").textContent = auth ? auth.username : "";
+  $("authView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  loadApiSettingsForm();
+  loadRecords();
+}
+function showAuth(){ $("appView").classList.add("hidden"); $("authView").classList.remove("hidden"); refreshAuthView(); }
+
+$("createForm").addEventListener("submit", async function(e){
+  e.preventDefault(); hideMsg($("authMsg"));
+  var u = $("cUser").value.trim(); var p = $("cPass").value; var p2 = $("cPass2").value;
+  if(!u || !p){ showMsg($("authMsg"), "Username and password are required."); return; }
+  if(p.length < 4){ showMsg($("authMsg"), "Password must be at least 4 characters."); return; }
+  if(p !== p2){ showMsg($("authMsg"), "Passwords do not match."); return; }
+  var salt = randomSalt(); var hash = await hashText(salt + ":" + p);
+  setAuth({username:u, salt:salt, hash:hash, createdAt:Date.now()});
+  sessionStorage.setItem(SESSION_KEY,"1"); enterApp();
+});
+$("loginForm").addEventListener("submit", async function(e){
+  e.preventDefault(); hideMsg($("authMsg"));
+  var auth = getAuth(); if(!auth){ showMsg($("authMsg"), "No account found on this browser."); return; }
+  var u = $("lUser").value.trim(); var p = $("lPass").value;
+  var hash = await hashText(auth.salt + ":" + p);
+  if(u !== auth.username || hash !== auth.hash){ showMsg($("authMsg"), "Username or password is incorrect."); return; }
+  sessionStorage.setItem(SESSION_KEY,"1"); enterApp();
+});
+$("logoutBtn").addEventListener("click", function(){ sessionStorage.removeItem(SESSION_KEY); showAuth(); });
+
+$("saveApiBtn").addEventListener("click", function(){
+  hideMsg($("apiMsg"));
+  var s=readApiSettingsForm();
+  $("apiBaseUrl").value=s.baseUrl; $("apiModel").value=s.model;
+  persistApiSettings(s);
+  $("apiStatusLine").textContent="";
+  if(s.apiKey){ showMsg($("apiMsg"), "Settings saved.", "success"); }
+  else { showMsg($("apiMsg"), "Settings saved. No API key set.", "success"); }
+});
+$("removeApiBtn").addEventListener("click", function(){
+  hideMsg($("apiMsg"));
+  var s=readApiSettingsForm(); s.apiKey="";
+  $("apiKey").value="";
+  persistApiSettings(s);
+  $("apiStatusLine").textContent="";
+  showMsg($("apiMsg"), "API key removed.", "success");
+});
+$("testApiBtn").addEventListener("click", async function(){
+  hideMsg($("apiMsg"));
+  var s=readApiSettingsForm();
+  if(!s.apiKey){ showMsg($("apiMsg"), "Add an API key first."); return; }
+  persistApiSettings(s);
+  this.disabled=true; $("apiStatusLine").textContent="Testing connection";
+  try{
+    var res=await fetch(s.baseUrl+"/chat/completions", {
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.apiKey},
+      body: JSON.stringify({model:s.model, messages:[{role:"user", content:"Reply with OK"}], temperature:0, max_tokens:16})
+    });
+    if(!res.ok){
+      var errText=""; try{ errText=await res.text(); }catch(e){}
+      throw new Error("HTTP "+res.status+(errText?": "+errText.slice(0,180):""));
+    }
+    var data=await res.json();
+    if(!data || !data.choices || !data.choices.length) throw new Error("Empty response from AgentRouter.");
+    $("apiStatusLine").textContent="";
+    showMsg($("apiMsg"), "Connection works. "+s.model+" responded.", "success");
+  }catch(err){
+    $("apiStatusLine").textContent="";
+    showMsg($("apiMsg"), "Connection failed. "+(err && err.message ? err.message : "Check the key, base URL and connection."));
+  }finally{ this.disabled=false; refreshApiUI(); }
+});
+
+function openDB(){
+  return new Promise(function(resolve, reject){
+    var req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = function(){ var db=req.result; if(!db.objectStoreNames.contains("records")) db.createObjectStore("records",{keyPath:"id"}); };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ reject(req.error); };
+  });
+}
+async function idbAll(){
+  var db = await openDB();
+  return new Promise(function(resolve,reject){
+    var tx=db.transaction("records","readonly"); var store=tx.objectStore("records"); var r=store.getAll();
+    r.onsuccess=function(){ resolve(r.result||[]); }; r.onerror=function(){ reject(r.error); };
+  });
+}
+async function idbPut(rec){
+  var db = await openDB();
+  return new Promise(function(resolve,reject){
+    var tx=db.transaction("records","readwrite"); tx.objectStore("records").put(rec);
+    tx.oncomplete=function(){ resolve(); }; tx.onerror=function(){ reject(tx.error); };
+  });
+}
+async function idbDelete(id){
+  var db = await openDB();
+  return new Promise(function(resolve,reject){
+    var tx=db.transaction("records","readwrite"); tx.objectStore("records").delete(id);
+    tx.oncomplete=function(){ resolve(); }; tx.onerror=function(){ reject(tx.error); };
+  });
+}
+
+function currentPresetDef(){ return PRESETS[state.preset]; }
+function getFieldDefs(){
+  if(state.preset==="custom"){
+    var lines = $("customFields").value.split(/\n/).map(function(s){return s.trim();}).filter(Boolean);
+    if(!lines.length) lines = ["Field 1"];
+    return lines.map(function(l,i){ return {key:"custom_"+i, label:l, patterns:[l.toLowerCase()]}; });
+  }
+  return currentPresetDef().fields;
+}
+function buildPresetSelect(){
+  var sel=$("presetSelect"); sel.innerHTML="";
+  Object.keys(PRESETS).forEach(function(k){
+    var o=document.createElement("option"); o.value=k; o.textContent=PRESETS[k].label; sel.appendChild(o);
+  });
+  sel.value=state.preset;
+}
+function buildSlots(){
+  var def=currentPresetDef(); var wrap=$("slots"); wrap.innerHTML="";
+  state.pendingBlobs=[null,null];
+  for(var i=0;i<def.photos;i++){
+    (function(idx){
+      var div=document.createElement("div"); div.className="slot"; div.id="slot"+idx;
+      div.innerHTML='<div class="slot-head"><div class="slot-title"></div><span class="badge hidden">Added</span></div><img alt=""><div class="file-row"><label class="file-btn">Take photo<input type="file" accept="image/*" capture="environment"></label><label class="file-btn">Upload<input type="file" accept="image/*"></label></div>';
+      div.querySelector(".slot-title").textContent=def.photoLabels[idx];
+      var img=div.querySelector("img"); img.alt=def.photoLabels[idx];
+      var inputs=div.querySelectorAll('input[type="file"]');
+      inputs.forEach(function(inp){
+        inp.addEventListener("change", function(){
+          if(inp.files && inp.files[0]){
+            state.pendingBlobs[idx]=inp.files[0];
+            state.pendingNames[idx]=inp.files[0].name||("photo-"+(idx+1)+".jpg");
+            img.src=URL.createObjectURL(inp.files[0]); img.classList.add("show");
+            div.classList.add("filled"); div.querySelector(".badge").classList.remove("hidden");
+          }
+        });
+      });
+      wrap.appendChild(div);
+    })(i);
+  }
+  $("customWrap").classList.toggle("hidden", state.preset!=="custom");
+  $("resultWrap").classList.add("hidden");
+  $("ocrStatus").textContent=""; $("ocrProgress").classList.remove("show"); $("ocrBar").style.width="0%";
+  hideMsg($("scanMsg"));
+}
+$("presetSelect").addEventListener("change", function(){ state.preset=this.value; buildSlots(); });
+
+function cleanValue(v){
+  if(!v) return "";
+  return v.replace(/^[:\-]\s*/,"").replace(/\s+/g," ").trim().replace(/^[|]+|[|]+$/g,"").trim();
+}
+function extractFields(text, defs){
+  var lines = text.split(/\n/).map(function(s){return s.trim();}).filter(Boolean);
+  var result={};
+  defs.forEach(function(def){
+    var found="";
+    for(var li=0; li<lines.length && !found; li++){
+      var line=lines[li]; var low=line.toLowerCase();
+      for(var pi=0; pi<def.patterns.length; pi++){
+        var pat=def.patterns[pi].toLowerCase();
+        var idx=low.indexOf(pat);
+        if(idx!==-1){
+          var rest=line.slice(idx+pat.length);
+          rest=cleanValue(rest);
+          if(rest && rest.length>0 && rest.length<120){ found=rest; break; }
+          if(li+1<lines.length){
+            var nxt=lines[li+1];
+            if(nxt && nxt.length<120 && !defs.some(function(d){ return d.patterns.some(function(p){ return nxt.toLowerCase().indexOf(p.toLowerCase())!==-1; }); })){ found=cleanValue(nxt); break; }
+          }
+        }
+      }
+    }
+    if(!found){
+      if(def.key==="telephone" || def.key==="nok_telephone"){
+        var m=text.match(/(\+?\d[\d\s\-]{7,14}\d)/); if(m) found=m[1].trim();
+      } else if(def.key==="date_of_birth"){
+        var d=text.match(/\b(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})\b/); if(d) found=d[1];
+      } else if(def.key==="sex"){
+        var s=text.match(/\b(Male|Female|M|F)\b/i); if(s && /sex|gender/i.test(text)) found=s[1];
+      } else if(def.key==="age"){
+        var a=text.match(/\b(\d{1,3})\s*(years|yrs|yr)\b/i); if(a) found=a[1];
+      }
+    }
+    result[def.key]= found ? found : "Not found";
+  });
+  return result;
+}
+
+async function runOCR(blobs, barEl, statusEl){
+  var texts=[];
+  for(var i=0;i<blobs.length;i++){
+    if(!blobs[i]) continue;
+    statusEl.textContent = "Reading photo " + (i+1) + " of " + blobs.length;
+    var res = await Tesseract.recognize(blobs[i], "eng", {
+      logger: function(m){
+        if(m.status==="recognizing text"){
+          var overall = ((i + m.progress)/blobs.length)*100;
+          barEl.style.width = overall.toFixed(0)+"%";
+        }
+      }
+    });
+    texts.push(res.data.text||"");
+  }
+  barEl.style.width="100%";
+  return texts.join("\n\n");
+}
+
+function blobToDataUrl(blob){
+  return new Promise(function(resolve, reject){
+    var r=new FileReader();
+    r.onload=function(){ resolve(r.result); };
+    r.onerror=function(){ reject(r.error||new Error("Could not read photo.")); };
+    r.readAsDataURL(blob);
+  });
+}
+async function photoToDataUrl(blob){
+  try{
+    var url=URL.createObjectURL(blob);
+    try{
+      var img=await new Promise(function(resolve, reject){
+        var im=new Image();
+        im.onload=function(){ resolve(im); };
+        im.onerror=function(){ reject(new Error("load")); };
+        im.src=url;
+      });
+      var maxSide=1800;
+      var scale=Math.min(1, maxSide/Math.max(img.naturalWidth||1, img.naturalHeight||1));
+      if(scale>=1 && (blob.type==="image/jpeg" || blob.type==="image/png")) return await blobToDataUrl(blob);
+      var canvas=document.createElement("canvas");
+      canvas.width=Math.max(1, Math.round((img.naturalWidth||1)*scale));
+      canvas.height=Math.max(1, Math.round((img.naturalHeight||1)*scale));
+      var ctx=canvas.getContext("2d");
+      ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.88);
+    } finally { URL.revokeObjectURL(url); }
+  }catch(e){
+    return await blobToDataUrl(blob);
+  }
+}
+function parseModelJson(content){
+  if(!content) return null;
+  var text=String(content).trim();
+  text=text.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"").trim();
+  try{ return JSON.parse(text); }catch(e){}
+  var start=text.indexOf("{"); var end=text.lastIndexOf("}");
+  if(start!==-1 && end>start){
+    try{ return JSON.parse(text.slice(start,end+1)); }catch(e){}
+  }
+  return null;
+}
+async function runAIExtraction(blobs, defs, barEl, statusEl){
+  var s=getApiSettings();
+  if(!s.apiKey) throw new Error("No API key set.");
+  var content=[{type:"text", text:
+    "Read the document photo(s) in order and extract the fields below.\n" +
+    "Fields (use the exact keys):\n" +
+    defs.map(function(d){ return d.key+" = "+d.label; }).join("\n") +
+    "\n\nReturn ONLY valid JSON, no markdown, in this shape:\n" +
+    "{\"fields\": {\"<key>\": \"<value or Not found>\"}, \"fullText\": \"<all readable text from the photo(s), line by line>\"}\n" +
+    "Use \"Not found\" for any field that is not clearly readable. Do not guess values. Keep dates, numbers and names exactly as written."
+  }];
+  for(var i=0;i<blobs.length;i++){
+    statusEl.textContent="Preparing photo "+(i+1)+" of "+blobs.length;
+    var dataUrl=await photoToDataUrl(blobs[i]);
+    content.push({type:"image_url", image_url:{url:dataUrl}});
+    barEl.style.width=Math.round(((i+1)/blobs.length)*30)+"%";
+  }
+  statusEl.textContent="Reading with "+s.model;
+  barEl.style.width="45%";
+  var res=await fetch(s.baseUrl+"/chat/completions", {
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.apiKey},
+    body: JSON.stringify({model:s.model, messages:[{role:"user", content:content}], temperature:0, max_tokens:4096})
+  });
+  if(!res.ok){
+    var errText=""; try{ errText=await res.text(); }catch(e){}
+    throw new Error("AgentRouter HTTP "+res.status+(errText?": "+errText.slice(0,180):""));
+  }
+  var data=await res.json();
+  var msg=data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message : null;
+  var raw="";
+  if(msg){
+    if(typeof msg.content==="string") raw=msg.content;
+    else if(Array.isArray(msg.content)) raw=msg.content.map(function(p){ return (p && (p.text||""))||""; }).join("\n");
+  }
+  if(!raw) throw new Error("Empty response from AgentRouter.");
+  barEl.style.width="85%";
+  var parsed=parseModelJson(raw);
+  var fields={}; var fullText="";
+  if(parsed && parsed.fields){
+    defs.forEach(function(d){
+      var v=parsed.fields[d.key];
+      if(v===undefined || v===null || String(v).trim()==="") v=parsed.fields[d.label];
+      fields[d.key]=(v===undefined || v===null || String(v).trim()==="") ? "Not found" : String(v).trim();
+    });
+    fullText=String(parsed.fullText||parsed.full_text||"").trim();
+    if(!fullText) fullText=raw.trim();
+  } else {
+    fullText=raw.trim();
+    fields=extractFields(fullText, defs);
+  }
+  barEl.style.width="100%";
+  statusEl.textContent="Extraction complete";
+  return {fields:fields, fullText:fullText};
+}
+async function runExtraction(blobs, defs, barEl, statusEl){
+  if(hasApiKey()){
+    try{
+      var ai=await runAIExtraction(blobs, defs, barEl, statusEl);
+      return {fields:ai.fields, fullText:ai.fullText, engine:"ai", aiError:""};
+    }catch(err){
+      var message=err && err.message ? err.message : "AI extraction failed.";
+      statusEl.textContent="AI failed. Reading with browser OCR";
+      barEl.style.width="0%";
+      var text=await runOCR(blobs, barEl, statusEl);
+      var trimmed=text.trim();
+      return {fields:extractFields(trimmed, defs), fullText:trimmed, engine:"ocr", aiError:message};
+    }
+  }
+  var ocrText=await runOCR(blobs, barEl, statusEl);
+  var t=ocrText.trim();
+  return {fields:extractFields(t, defs), fullText:t, engine:"ocr", aiError:""};
+}
+
+function renderFieldEditors(container, fields, defs, prefix){
+  container.innerHTML="";
+  defs.forEach(function(def){
+    var row=document.createElement("div"); row.className="field-row";
+    var lab=document.createElement("label"); lab.textContent=def.label; lab.setAttribute("for", prefix+"_"+def.key);
+    var inp=document.createElement("input"); inp.id=prefix+"_"+def.key; inp.value=fields[def.key]||"Not found"; inp.dataset.key=def.key;
+    row.appendChild(lab); row.appendChild(inp); container.appendChild(row);
+  });
+}
+function collectFields(container){
+  var out={}; container.querySelectorAll("input[data-key]").forEach(function(inp){ out[inp.dataset.key]=inp.value.trim()||"Not found"; }); return out;
+}
+function defsForRecord(rec){
+  if(rec.fieldDefs && rec.fieldDefs.length) return rec.fieldDefs;
+  var def=PRESETS[rec.preset]; return def?def.fields:[];
+}
+
+$("runOcrBtn").addEventListener("click", async function(){
+  hideMsg($("scanMsg"));
+  var def=currentPresetDef();
+  var blobs=[]; for(var i=0;i<def.photos;i++){ if(state.pendingBlobs[i]) blobs.push(state.pendingBlobs[i]); }
+  if(blobs.length < def.photos){ showMsg($("scanMsg"), def.photos===2 ? "Add both pages before extracting." : "Add a photo before extracting."); return; }
+  if(!hasApiKey() && typeof Tesseract==="undefined"){ showMsg($("scanMsg"), "OCR could not load. Check your connection and try again."); return; }
+  $("ocrProgress").classList.add("show"); $("ocrBar").style.width="0%";
+  $("runOcrBtn").disabled=true;
+  try{
+    var defs=getFieldDefs();
+    var result=await runExtraction(blobs, defs, $("ocrBar"), $("ocrStatus"));
+    state.currentFullText=result.fullText;
+    state.currentFields=result.fields;
+    renderFieldEditors($("fieldEditors"), state.currentFields, defs, "new");
+    $("fullTextEdit").value=state.currentFullText;
+    $("resultWrap").classList.remove("hidden");
+    $("ocrStatus").textContent="Extraction complete";
+    if(result.aiError){ showMsg($("scanMsg"), "AI extraction failed ("+result.aiError+"). Browser OCR was used instead.", "success"); }
+    $("resultWrap").scrollIntoView({behavior:"smooth", block:"start"});
+  }catch(err){
+    showMsg($("scanMsg"), hasApiKey() ? "Extraction failed. Check the API settings and connection, or try a clearer photo." : "OCR failed. Try a clearer photo.");
+    $("ocrStatus").textContent="";
+  }finally{ $("runOcrBtn").disabled=false; }
+});
+
+$("clearScanBtn").addEventListener("click", function(){ buildSlots(); });
+
+$("saveScanBtn").addEventListener("click", async function(){
+  var def=currentPresetDef(); var defs=getFieldDefs();
+  var fields=collectFields($("fieldEditors"));
+  var images=[];
+  for(var i=0;i<def.photos;i++){
+    if(state.pendingBlobs[i]) images.push({name: state.pendingNames[i]||("photo-"+(i+1)+".jpg"), label: def.photoLabels[i], blob: state.pendingBlobs[i], type: state.pendingBlobs[i].type||"image/jpeg"});
+  }
+  var rec={
+    id: "rec_"+Date.now()+"_"+Math.random().toString(36).slice(2,8),
+    preset: state.preset, presetLabel: def.label, status:"scanned", createdAt: Date.now(),
+    images: images, fields: fields, fieldDefs: defs, fullText: $("fullTextEdit").value
+  };
+  await idbPut(rec);
+  state.activeTab="scanned"; buildSlots(); await loadRecords();
+  showMsg($("scanMsg"), "Saved to Scanned.", "success");
+  window.scrollTo({top: document.body.scrollHeight, behavior:"smooth"});
+});
+
+async function loadRecords(){
+  try{ state.records=await idbAll(); }catch(e){ state.records=[]; }
+  state.records.sort(function(a,b){return b.createdAt-a.createdAt;});
+  renderList();
+}
+function displayName(rec){
+  var f=rec.fields||{};
+  var name=[f.first_name,f.surname].filter(function(v){return v && v!=="Not found";}).join(" ").trim();
+  if(name) return name;
+  if(f.full_name && f.full_name!=="Not found") return f.full_name;
+  if(f.account_name && f.account_name!=="Not found") return f.account_name;
+  if(f.vendor_name && f.vendor_name!=="Not found") return f.vendor_name;
+  return rec.presetLabel;
+}
+function displayMeta(rec){
+  var f=rec.fields||{}; var parts=[];
+  if(f.folder_number && f.folder_number!=="Not found") parts.push("Folder: "+f.folder_number);
+  if(f.hospital_number && f.hospital_number!=="Not found") parts.push("Hospital: "+f.hospital_number);
+  if(f.invoice_number && f.invoice_number!=="Not found") parts.push("Invoice: "+f.invoice_number);
+  if(f.id_number && f.id_number!=="Not found") parts.push("ID: "+f.id_number);
+  if(f.account_number && f.account_number!=="Not found") parts.push("Account: "+f.account_number);
+  parts.push(new Date(rec.createdAt).toLocaleString());
+  return parts.join(" - ");
+}
+function renderList(){
+  var scanned=state.records.filter(function(r){return r.status==="scanned";});
+  var imported=state.records.filter(function(r){return r.status==="imported";});
+  $("countScanned").textContent=scanned.length; $("countImported").textContent=imported.length;
+  $("tabScanned").classList.toggle("active", state.activeTab==="scanned");
+  $("tabImported").classList.toggle("active", state.activeTab==="imported");
+  var q=state.search.trim().toLowerCase();
+  var list=state.records.filter(function(r){return r.status===state.activeTab;});
+  if(q){
+    list=list.filter(function(r){
+      var hay=(displayName(r)+" "+displayMeta(r)+" "+Object.values(r.fields||{}).join(" ")).toLowerCase();
+      return hay.indexOf(q)!==-1;
+    });
+  }
+  var wrap=$("listWrap"); wrap.innerHTML="";
+  if(!list.length){
+    var empty=document.createElement("div"); empty.className="card empty"; empty.innerHTML="<h3>"+(q?"No results found":(state.activeTab==="scanned"?"No scans yet":"No imported records yet"))+"</h3>"; wrap.appendChild(empty); return;
+  }
+  list.forEach(function(rec){
+    var card=document.createElement("div"); card.className="card record-card"; card.setAttribute("role","button"); card.setAttribute("tabindex","0");
+    var top=document.createElement("div"); top.className="record-top";
+    var left=document.createElement("div");
+    var nm=document.createElement("div"); nm.className="record-name"; nm.textContent=displayName(rec);
+    var meta=document.createElement("div"); meta.className="record-meta"; meta.textContent=rec.presetLabel+" - "+displayMeta(rec);
+    left.appendChild(nm); left.appendChild(meta);
+    var badge=document.createElement("span"); badge.className="badge"+(rec.status==="imported"?" imported":""); badge.textContent=rec.status==="imported"?"Imported":"Scanned";
+    top.appendChild(left); top.appendChild(badge); card.appendChild(top);
+    if(rec.images && rec.images.length){
+      var thumbs=document.createElement("div"); thumbs.className="thumbs";
+      rec.images.forEach(function(im){ var img=document.createElement("img"); img.alt=im.label||"Document photo"; try{ img.src=URL.createObjectURL(im.blob); }catch(e){} thumbs.appendChild(img); });
+      card.appendChild(thumbs);
+    }
+    card.addEventListener("click", function(){ openDetail(rec.id); });
+    card.addEventListener("keydown", function(e){ if(e.key==="Enter") openDetail(rec.id); });
+    wrap.appendChild(card);
+  });
+}
+$("tabScanned").addEventListener("click", function(){ state.activeTab="scanned"; $("detailWrap").classList.add("hidden"); renderList(); });
+$("tabImported").addEventListener("click", function(){ state.activeTab="imported"; $("detailWrap").classList.add("hidden"); renderList(); });
+$("searchInput").addEventListener("input", function(){ state.search=this.value; renderList(); });
+
+function getRecord(id){ return state.records.find(function(r){return r.id===id;}); }
+function openDetail(id){
+  var rec=getRecord(id); if(!rec) return; state.detailId=id;
+  $("detailTitle").textContent=displayName(rec);
+  var imgWrap=$("detailImages"); imgWrap.innerHTML="";
+  (rec.images||[]).forEach(function(im){
+    var lab=document.createElement("label"); lab.textContent=im.label||"Document photo"; imgWrap.appendChild(lab);
+    var img=document.createElement("img"); img.className="detail-img"; img.alt=im.label||"Document photo"; try{ img.src=URL.createObjectURL(im.blob); }catch(e){} imgWrap.appendChild(img);
+  });
+  renderFieldEditors($("detailFields"), rec.fields||{}, defsForRecord(rec), "detail");
+  $("detailText").value=rec.fullText||"";
+  hideMsg($("detailMsg")); $("detailStatus").textContent=""; $("detailProgress").classList.remove("show");
+  $("detailWrap").classList.remove("hidden");
+  $("detailWrap").scrollIntoView({behavior:"smooth", block:"start"});
+}
+$("closeDetailBtn").addEventListener("click", function(){ $("detailWrap").classList.add("hidden"); state.detailId=null; });
+
+$("saveDetailBtn").addEventListener("click", async function(){
+  var rec=getRecord(state.detailId); if(!rec) return;
+  rec.fields=collectFields($("detailFields")); rec.fullText=$("detailText").value;
+  await idbPut(rec); await loadRecords(); openDetail(rec.id);
+  showMsg($("detailMsg"), "Changes saved.", "success");
+});
+
+$("rerunBtn").addEventListener("click", async function(){
+  var rec=getRecord(state.detailId); if(!rec || !rec.images || !rec.images.length) return;
+  if(!hasApiKey() && typeof Tesseract==="undefined"){ showMsg($("detailMsg"), "OCR could not load. Check your connection and try again."); return; }
+  $("detailProgress").classList.add("show"); $("detailBar").style.width="0%"; this.disabled=true;
+  try{
+    var blobs=rec.images.map(function(im){return im.blob;});
+    var defs=defsForRecord(rec);
+    var result=await runExtraction(blobs, defs, $("detailBar"), $("detailStatus"));
+    rec.fullText=result.fullText; rec.fields=result.fields;
+    await idbPut(rec); await loadRecords(); openDetail(rec.id);
+    if(result.aiError){ showMsg($("detailMsg"), "AI extraction failed ("+result.aiError+"). Browser OCR was used instead.", "success"); }
+    else { showMsg($("detailMsg"), "Extraction updated.", "success"); }
+  }catch(e){ showMsg($("detailMsg"), "Extraction failed. Try again."); }
+  finally{ this.disabled=false; }
+});
+
+function detailsText(rec){
+  var defs=defsForRecord(rec); var lines=[];
+  lines.push(rec.presetLabel); lines.push("");
+  defs.forEach(function(d){ lines.push(d.label+": "+((rec.fields||{})[d.key]||"Not found")); });
+  var extraKeys=Object.keys(rec.fields||{}).filter(function(k){ return !defs.some(function(d){return d.key===k;}); });
+  extraKeys.forEach(function(k){ lines.push(k+": "+rec.fields[k]); });
+  lines.push(""); lines.push("Full text"); lines.push(""); lines.push(rec.fullText||"");
+  return lines.join("\n");
+}
+$("copyBtn").addEventListener("click", async function(){
+  var rec=getRecord(state.detailId); if(!rec) return;
+  var txt=detailsText(rec);
+  try{ await navigator.clipboard.writeText(txt); showMsg($("detailMsg"), "Details copied.", "success"); }
+  catch(e){
+    var ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy"); showMsg($("detailMsg"), "Details copied.", "success");}catch(err){ showMsg($("detailMsg"), "Copy failed."); } ta.remove();
+  }
+});
+
+$("zipBtn").addEventListener("click", async function(){
+  var rec=getRecord(state.detailId); if(!rec) return;
+  if(typeof JSZip==="undefined"){ showMsg($("detailMsg"), "ZIP could not load. Check your connection and try again."); return; }
+  this.disabled=true;
+  try{
+    var zip=new JSZip();
+    for(var i=0;i<(rec.images||[]).length;i++){
+      var im=rec.images[i];
+      var ext="jpg"; if(im.type && im.type.indexOf("png")!==-1) ext="png"; else if(im.name && im.name.split(".").length>1) ext=im.name.split(".").pop();
+      zip.file("photo-"+(i+1)+"."+ext, im.blob);
+    }
+    zip.file("details.txt", detailsText(rec));
+    var blob=await zip.generateAsync({type:"blob"});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement("a");
+    var safeName=displayName(rec).replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")||"document";
+    a.href=url; a.download=safeName+".zip"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    if(rec.status==="scanned"){
+      rec.status="imported"; await idbPut(rec); await loadRecords(); openDetail(rec.id);
+      showMsg($("detailMsg"), "Downloaded. Moved to Imported.", "success");
+    } else {
+      showMsg($("detailMsg"), "Downloaded.", "success");
+    }
+  }catch(e){ showMsg($("detailMsg"), "Download failed. Try again."); }
+  finally{ this.disabled=false; }
+});
+
+$("deleteBtn").addEventListener("click", async function(){
+  var rec=getRecord(state.detailId); if(!rec) return;
+  await idbDelete(rec.id); state.detailId=null; $("detailWrap").classList.add("hidden"); await loadRecords();
+});
+
+buildPresetSelect(); buildSlots(); refreshAuthView(); loadApiSettingsForm();
+if(isLoggedIn() && getAuth()) enterApp();
+</script>
+</body>
+</html>
