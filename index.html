@@ -5,95 +5,79 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>Document OCR Extractor Shareable</title>
+<title>Document OCR Extractor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
-:root{
-  --bg:#f2f5f4; --surface:#ffffff; --surface2:#e8efed; --ink:#12211d; --muted:#5a6d67; --line:#d3ddd9;
-  --teal:#0b6b4f; --teal-dark:#084c38; --teal-soft:#dff2e9; --amber:#b7791f; --amber-soft:#fdf0d0; --red:#b42318; --red-soft:#fde8e5;
-  --radius:16px; --shadow:0 6px 24px rgba(10,40,30,.08);
-}
-@media (prefers-color-scheme: dark){
-  :root{ --bg:#0e1513; --surface:#17211e; --surface2:#1e2b27; --ink:#eef5f1; --muted:#9db3ab; --line:#2c3d37; --teal:#2fbf8f; --teal-dark:#25a377; --teal-soft:#173a2f; --amber-soft:#3a2f12; --red-soft:#3d1a16; --shadow:0 6px 24px rgba(0,0,0,.35); }
-}
-*{box-sizing:border-box}
-html{-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-button,input,select,textarea{font:inherit}
-button,[role="button"],select,input:not([type="checkbox"]),textarea,label.file-btn{min-height:44px}
-button{cursor:pointer;border:0;border-radius:12px;padding:10px 16px;font-weight:700;transition:transform .08s ease, background .15s ease, box-shadow .15s ease}
-button:active,.card:active,.tab:active,.icon-btn:active{transform:scale(.96)}
-.btn-primary{background:var(--teal);color:#fff;width:100%}
-.btn-primary:active{background:var(--teal-dark)}
-.btn-secondary{background:var(--surface2);color:var(--ink);width:100%;border:1px solid var(--line)}
-.btn-ghost{background:transparent;color:var(--teal);border:1px solid var(--line)}
-.btn-danger{background:var(--red-soft);color:var(--red);width:100%}
-.btn-small{width:auto;padding:8px 14px;font-size:.9rem;min-height:40px}
-input,select,textarea{width:100%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:11px 12px;outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--teal)}
-textarea{resize:vertical;line-height:1.5}
-label{display:block;font-weight:700;font-size:.92rem;margin:14px 0 6px}
-.mono{font-family:"IBM Plex Mono",monospace;font-size:.85rem}
-.wrap{max-width:760px;margin:0 auto;padding:16px 16px 40px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px;transition:transform .08s ease}
-h2{font-size:1.15rem;margin:0 0 10px;letter-spacing:-.01em}
-h3{font-size:1rem;margin:0 0 6px}
-.msg{border-radius:12px;padding:11px 12px;font-weight:700;font-size:.92rem;margin:10px 0;display:none}
-.msg.show{display:block}
-.msg.error{background:var(--red-soft);color:var(--red)}
-.msg.success{background:var(--teal-soft);color:var(--teal-dark)}
-@media (prefers-color-scheme: dark){ .msg.success{color:#7fe3bd} }
-.tabs{display:flex;gap:8px;background:var(--surface2);padding:5px;border-radius:14px;margin:14px 0}
-.tab{flex:1;background:transparent;color:var(--muted);border-radius:10px}
-.tab.active{background:var(--surface);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
-.count{display:inline-block;background:var(--teal);color:#fff;border-radius:999px;padding:1px 8px;font-size:.78rem;margin-left:6px;vertical-align:2px}
-.slot{border:1.5px dashed var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--surface)}
-.slot.filled{border-style:solid;border-color:var(--teal)}
-.slot-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.slot-title{font-weight:800}
-.slot img{width:100%;max-height:300px;object-fit:contain;border-radius:10px;margin-top:10px;background:#00000010;display:none}
-.slot img.show{display:block}
-.file-row{display:flex;gap:8px;margin-top:10px}
-.file-btn{flex:1;display:flex;align-items:center;justify-content:center;background:var(--teal-soft);color:var(--teal-dark);border-radius:12px;padding:10px;font-weight:800;cursor:pointer;transition:transform .08s ease;text-align:center}
-@media (prefers-color-scheme: dark){ .file-btn{color:#7fe3bd} }
-.file-btn:active{transform:scale(.96)}
-.file-btn input{display:none}
-.progress{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden;margin-top:12px;display:none}
-.progress.show{display:block}
-.progress i{display:block;height:100%;background:var(--teal);width:0%;transition:width .2s}
-.status-line{font-weight:700;font-size:.9rem;color:var(--muted);margin-top:8px;min-height:1.2em}
-.field-row{margin-bottom:2px}
-.field-row label{margin-top:10px}
-.record-card{cursor:pointer}
-.record-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.record-name{font-weight:800;font-size:1.02rem;line-height:1.3;word-break:break-word}
-.record-meta{color:var(--muted);font-size:.86rem;font-weight:600;margin-top:3px;line-height:1.45}
-.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:800;background:var(--amber-soft);color:var(--amber);white-space:nowrap}
-.badge.imported{background:var(--teal-soft);color:var(--teal-dark)}
-.badge.ai{background:var(--teal-soft);color:var(--teal-dark)}
-@media (prefers-color-scheme: dark){ .badge.ai{color:#7fe3bd} }
-.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.card-head h2{margin-bottom:0}
-.thumbs{display:flex;gap:8px;margin-top:10px}
-.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
-.detail-img{width:100%;border-radius:12px;border:1px solid var(--line);margin:8px 0 4px;background:#00000008}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media(max-width:520px){.grid2{grid-template-columns:1fr}}
-.actions{display:grid;gap:10px;margin-top:14px}
-.search-row{margin:4px 0 12px}
-.hidden{display:none !important}
-.empty{ text-align:center;padding:28px 10px;color:var(--muted)}
-.divider{height:1px;background:var(--line);margin:16px 0}
+:root{color-scheme:dark;--bg:#08110f;--bg2:#0d1b17;--surface:#111f1a;--surface2:#172a23;--surface3:#1d352c;--ink:#f2f7f4;--muted:#a7bcb2;--faint:#789086;--line:#29443a;--line2:#36594c;--teal:#35d49a;--teal2:#18b981;--teal-dark:#0b7a58;--teal-soft:#12382c;--amber:#f2c14e;--amber-soft:#3a2f12;--red:#ff8a7a;--red-soft:#3d1d18;--radius:20px;--shadow:0 18px 50px rgba(0,0,0,.28)}
+*{box-sizing:border-box}html{-webkit-tap-highlight-color:transparent;scroll-behavior:smooth}
+body{margin:0;font-family:Manrope,system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(900px 520px at 15% -10%,#164636 0,transparent 58%),radial-gradient(760px 460px at 100% 0,#123b33 0,transparent 55%),linear-gradient(180deg,var(--bg2),var(--bg) 420px);color:var(--ink);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));min-height:100vh}
+button,input,select,textarea{font:inherit}button,[role="button"],select,input:not([type="checkbox"]),textarea,label.file-btn{min-height:46px}
+button{cursor:pointer;border:0;border-radius:14px;padding:11px 16px;font-weight:800;letter-spacing:.01em;transition:transform .09s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease,opacity .16s ease}
+button:hover:not(:disabled){transform:translateY(-1px)}button:active:not(:disabled),.tab:active,.file-btn:active,.record-card:active{transform:scale(.965)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.record-card:focus-visible{outline:3px solid rgba(53,212,154,.35);outline-offset:2px}
+.btn-primary{background:linear-gradient(135deg,var(--teal),var(--teal2));color:#06251b;width:100%;box-shadow:0 10px 26px rgba(24,185,129,.22)}
+.btn-primary:hover:not(:disabled){box-shadow:0 14px 32px rgba(24,185,129,.28)}.btn-secondary{background:var(--surface2);color:var(--ink);width:100%;border:1px solid var(--line)}
+.btn-secondary:hover:not(:disabled){border-color:var(--line2);background:var(--surface3)}.btn-ghost{background:transparent;color:var(--teal);border:1px solid var(--line)}
+.btn-danger{background:var(--red-soft);color:var(--red);width:100%;border:1px solid rgba(255,138,122,.22)}.btn-small{width:auto;padding:8px 14px;font-size:.9rem;min-height:40px}
+input,select,textarea{width:100%;border:1px solid var(--line);background:#0c1814;color:var(--ink);border-radius:14px;padding:12px 13px;outline:none;transition:border-color .15s,box-shadow .15s}
+input::placeholder,textarea::placeholder{color:var(--faint)}input:focus,select:focus,textarea:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(53,212,154,.14)}
+textarea{resize:vertical;line-height:1.55}label{display:block;font-weight:750;font-size:.9rem;margin:15px 0 7px;color:#d8e6de}.mono{font-family:"IBM Plex Mono",monospace;font-size:.86rem}
+.wrap{max-width:980px;margin:0 auto;padding:18px 16px 48px}.app-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 2px 20px}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}.brand-mark{width:50px;height:50px;flex:0 0 50px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#1d5c46,#0d2d24);border:1px solid #2d6a54;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.brand-mark svg{width:29px;height:29px}.brand h1{font-size:clamp(1.35rem,4vw,1.8rem);line-height:1.05;margin:0;letter-spacing:-.035em}.brand-sub{color:var(--muted);font-weight:700;font-size:.88rem;margin-top:4px}
+.header-status{flex:0 0 auto}.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.85fr);gap:16px;align-items:start}.scan-card{grid-column:1;grid-row:1}.api-card{grid-column:2;grid-row:1}.records-area{grid-column:1/-1}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:19px;box-shadow:var(--shadow);margin-bottom:16px}
+h2{font-size:1.16rem;margin:0 0 10px;letter-spacing:-.02em}h3{font-size:1rem;margin:0 0 6px}.msg{border-radius:14px;padding:12px 13px;font-weight:750;font-size:.92rem;margin:11px 0;display:none;line-height:1.45;overflow-wrap:anywhere}
+.msg.show{display:block}.msg.error{background:var(--red-soft);color:#ffb1a4;border:1px solid rgba(255,138,122,.2)}.msg.success{background:var(--teal-soft);color:#83ecc4;border:1px solid rgba(53,212,154,.2)}
+.tabs{display:flex;gap:6px;background:#0c1814;border:1px solid var(--line);padding:5px;border-radius:16px;margin:2px 0 12px}.tab{flex:1;background:transparent;color:var(--muted);border-radius:12px}
+.tab.active{background:var(--surface3);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}.count{display:inline-block;background:var(--teal);color:#06251b;border-radius:999px;padding:1px 8px;font-size:.78rem;margin-left:7px;vertical-align:2px}
+.capture-actions{display:grid;grid-template-columns:1.45fr .85fr;gap:10px;margin-top:16px}.snap-btn{min-height:58px;font-size:1.02rem;display:flex;align-items:center;justify-content:center;gap:10px}.snap-btn svg{width:23px;height:23px;flex:0 0 auto}.upload-btn{min-height:58px}
+.capture-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:#0c1814;color:var(--muted);font-weight:800;font-size:.9rem}
+.capture-dots{display:flex;gap:7px}.capture-dot{width:10px;height:10px;border-radius:50%;background:#314a40}.capture-dot.done{background:var(--teal);box-shadow:0 0 0 4px rgba(53,212,154,.13)}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.slots.single{grid-template-columns:1fr}.slot{border:1px dashed var(--line2);border-radius:17px;padding:13px;background:#0c1814;min-width:0}
+.slot.filled{border-style:solid;border-color:rgba(53,212,154,.55)}.slot-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.slot-title{font-weight:850;line-height:1.3}.slot img{width:100%;height:230px;object-fit:cover;border-radius:13px;margin-top:11px;background:#000;display:none}.slot img.show{display:block}
+.file-row{display:flex;gap:8px;margin-top:11px}.file-btn,.slot-remove{flex:1;display:flex;align-items:center;justify-content:center;background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:9px 10px;font-weight:800;cursor:pointer;transition:transform .09s,background .15s;text-align:center;margin:0}
+.file-btn:hover,.slot-remove:hover{background:var(--surface3)}.file-btn input{display:none}.slot-remove{color:var(--red)}
+.progress{height:10px;background:#0c1814;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:13px;display:none}.progress.show{display:block}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--teal2),var(--teal));width:0%;transition:width .2s}
+.status-line{font-weight:750;font-size:.9rem;color:var(--muted);margin-top:9px;min-height:1.25em;line-height:1.4}.field-row{margin-bottom:2px}.field-row label{margin-top:11px}
+.record-card{cursor:pointer;transition:transform .09s,border-color .15s}.record-card:hover{border-color:var(--line2)}.record-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.record-name{font-weight:850;font-size:1.03rem;line-height:1.3;overflow-wrap:anywhere}.record-meta{color:var(--muted);font-size:.87rem;font-weight:650;margin-top:4px;line-height:1.45;overflow-wrap:anywhere}
+.badge{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;font-size:.75rem;font-weight:850;background:var(--amber-soft);color:var(--amber);white-space:nowrap;border:1px solid rgba(242,193,78,.18)}
+.badge.imported,.badge.ai{background:var(--teal-soft);color:#83ecc4;border-color:rgba(53,212,154,.2)}.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.card-head h2{margin-bottom:0}
+.thumbs{display:flex;gap:8px;margin-top:12px}.thumbs img{width:68px;height:68px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}.detail-img{width:100%;max-height:620px;object-fit:contain;border-radius:15px;border:1px solid var(--line);margin:8px 0 4px;background:#000}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:grid;gap:10px;margin-top:15px}.search-row{margin:0 0 12px}.hidden{display:none!important}.empty{text-align:center;padding:34px 12px;color:var(--muted)}.divider{height:1px;background:var(--line);margin:18px 0}
+.camera-overlay{position:fixed;inset:0;z-index:1000;background:#020605;color:#fff;display:none;flex-direction:column;padding:max(env(safe-area-inset-top,0px),14px) 14px max(env(safe-area-inset-bottom,0px),16px)}
+.camera-overlay.show{display:flex}.camera-top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;width:100%;margin:0 auto 12px}
+.camera-title{font-size:1.08rem;font-weight:900;letter-spacing:-.01em}.camera-step{color:#a9c8bb;font-weight:800;font-size:.86rem;margin-top:3px}.camera-cancel{width:auto;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18);padding:9px 14px}
+.camera-stage{position:relative;flex:1;min-height:0;max-width:760px;width:100%;margin:0 auto;border-radius:24px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.14)}
+.camera-stage video{width:100%;height:100%;object-fit:cover;display:block}.doc-frame{position:absolute;inset:7% 6%;border:2px solid rgba(255,255,255,.88);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.22);pointer-events:none}
+.doc-frame:before,.doc-frame:after{content:"";position:absolute;width:34px;height:34px;border-color:var(--teal);border-style:solid}.doc-frame:before{left:-2px;top:-2px;border-width:5px 0 0 5px;border-radius:18px 0 0 0}.doc-frame:after{right:-2px;bottom:-2px;border-width:0 5px 5px 0;border-radius:0 0 18px 0}
+.camera-thumb{position:absolute;left:14px;bottom:14px;display:none;align-items:center;gap:9px;background:rgba(2,10,7,.78);border:1px solid rgba(255,255,255,.2);border-radius:15px;padding:7px 10px 7px 7px;font-weight:850;font-size:.84rem;backdrop-filter:blur(8px)}
+.camera-thumb.show{display:flex}.camera-thumb img{width:46px;height:58px;object-fit:cover;border-radius:9px}.camera-controls{max-width:760px;width:100%;margin:16px auto 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
+.camera-retake{justify-self:start;width:auto;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18)}.camera-retake:disabled{opacity:.35}
+.shutter{width:82px;height:82px;border-radius:50%;background:#fff;border:7px solid rgba(255,255,255,.35);box-shadow:0 0 0 2px rgba(255,255,255,.65),0 16px 36px rgba(0,0,0,.4);padding:0}.shutter:active:not(:disabled){transform:scale(.92);background:var(--teal)}
+.camera-count{justify-self:end;color:#c8ddd3;font-weight:900}.camera-msg{max-width:760px;width:100%;margin:12px auto 0}
+@media(max-width:820px){.layout{display:flex;flex-direction:column}.scan-card{order:1;width:100%}.api-card{order:2;width:100%}.records-area{order:3;width:100%}.wrap{padding:14px 13px 42px}.card{padding:17px}.header-status{display:none}.slots{grid-template-columns:1fr}.slot img{height:260px}.grid2{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.capture-actions{grid-template-columns:1fr}.upload-btn{min-height:50px}.grid2{grid-template-columns:1fr}.brand-mark{width:46px;height:46px;flex-basis:46px}.camera-controls{grid-template-columns:1fr auto 1fr}.camera-retake{padding:9px 11px}.shutter{width:76px;height:76px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <div id="appView" class="wrap">
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#5ee7b7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M7 9h10M7 12h10M7 15h6"/></svg></div>
+      <div><h1>Document OCR</h1><div class="brand-sub">Patient folders</div></div>
+    </div>
+    <span class="badge ai header-status">Extractor</span>
+  </header>
+  <main class="layout">
 
-  <div class="card" id="apiCard">
+  <section class="card api-card" id="apiCard" aria-label="API settings">
     <div class="card-head">
       <h2>API settings</h2>
       <span class="badge" id="apiStatusBadge">Not connected</span>
@@ -111,9 +95,9 @@ h3{font-size:1rem;margin:0 0 6px}
       </div>
     </div>
     <div class="status-line" id="apiStatusLine"></div>
-  </div>
+  </section>
 
-  <div class="card">
+  <section class="card scan-card" aria-label="New scan">
     <div class="card-head">
       <h2>New scan</h2>
       <span class="badge" id="engineBadge">Browser OCR</span>
@@ -126,7 +110,12 @@ h3{font-size:1rem;margin:0 0 6px}
       <textarea id="customFields" rows="4" placeholder="One field per line"></textarea>
     </div>
 
-    <div id="slots"></div>
+    <div class="capture-actions">
+      <button class="btn-primary snap-btn" id="snapBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="snapBtnLabel">Snap folder</span></button>
+      <button class="btn-secondary upload-btn" id="uploadBtn" type="button">Upload pages</button>
+    </div>
+    <div class="capture-summary" aria-live="polite"><span id="captureStatus">No pages added</span><span class="capture-dots" id="captureDots"></span></div>
+    <div id="slots" class="slots"></div>
 
     <div class="progress" id="ocrProgress"><i id="ocrBar"></i></div>
     <div class="status-line" id="ocrStatus"></div>
@@ -145,8 +134,9 @@ h3{font-size:1rem;margin:0 0 6px}
         <button class="btn-secondary" id="clearScanBtn" type="button">Clear</button>
       </div>
     </div>
-  </div>
+  </section>
 
+  <section class="records-area" aria-label="Records">
   <div class="tabs" role="tablist">
     <button class="tab active" id="tabScanned" type="button">Scanned<span class="count" id="countScanned">0</span></button>
     <button class="tab" id="tabImported" type="button">Imported<span class="count" id="countImported">0</span></button>
@@ -181,6 +171,25 @@ h3{font-size:1rem;margin:0 0 6px}
       <div class="progress" id="detailProgress"><i id="detailBar"></i></div>
       <div class="status-line" id="detailStatus"></div>
     </div>
+  </div>
+  </section>
+  </main>
+</div>
+<div class="camera-overlay" id="cameraOverlay" role="dialog" aria-modal="true" aria-labelledby="cameraTitle">
+  <div class="camera-top">
+    <div><div class="camera-title" id="cameraTitle">Page 1 - front page</div><div class="camera-step" id="cameraStep">Page 1 of 2</div></div>
+    <button class="camera-cancel" id="cameraCancelBtn" type="button">Cancel</button>
+  </div>
+  <div class="camera-stage">
+    <video id="cameraVideo" autoplay playsinline muted></video>
+    <div class="doc-frame" aria-hidden="true"></div>
+    <div class="camera-thumb" id="cameraThumb"><img id="cameraThumbImg" alt="Page 1"><span>Page 1 saved</span></div>
+  </div>
+  <div id="cameraMsg" class="msg camera-msg"></div>
+  <div class="camera-controls">
+    <button class="camera-retake" id="cameraRetakeBtn" type="button" disabled>Retake page</button>
+    <button class="shutter" id="cameraShutterBtn" type="button" aria-label="Capture page"></button>
+    <div class="camera-count" id="cameraCount">1 / 2</div>
   </div>
 </div>
 
@@ -397,25 +406,73 @@ function buildPresetSelect(){
   });
   sel.value=state.preset;
 }
+var slotObjectUrls=[null,null];
+var cameraStream=null;
+var cameraIndex=0;
+var cameraBusy=false;
+var fallbackCaptureIndex=null;
+
+function revokeSlotUrl(idx){
+  if(slotObjectUrls[idx]){ URL.revokeObjectURL(slotObjectUrls[idx]); slotObjectUrls[idx]=null; }
+}
+function refreshCaptureUI(){
+  var def=currentPresetDef();
+  var added=0;
+  for(var i=0;i<def.photos;i++){ if(state.pendingBlobs[i]) added++; }
+  $("snapBtnLabel").textContent=def.photos===2 ? "Snap folder" : "Snap document";
+  $("uploadBtn").textContent=def.photos===2 ? "Upload pages" : "Upload photo";
+  $("captureStatus").textContent=added===0 ? "No pages added" : (added===def.photos ? (def.photos===2 ? "Both pages ready" : "Page ready") : added+" of "+def.photos+" pages ready");
+  var dots=$("captureDots"); dots.innerHTML="";
+  for(var d=0;d<def.photos;d++){
+    var dot=document.createElement("span");
+    dot.className="capture-dot"+(state.pendingBlobs[d]?" done":"");
+    dots.appendChild(dot);
+  }
+  $("runOcrBtn").disabled=added<def.photos;
+  $("runOcrBtn").textContent=added===def.photos ? "Extract text" : "Extract text";
+}
+function updateSlotPreview(idx){
+  var div=$("slot"+idx); if(!div) return;
+  var img=div.querySelector("img");
+  var badge=div.querySelector(".badge");
+  revokeSlotUrl(idx);
+  if(state.pendingBlobs[idx]){
+    slotObjectUrls[idx]=URL.createObjectURL(state.pendingBlobs[idx]);
+    img.src=slotObjectUrls[idx]; img.classList.add("show");
+    div.classList.add("filled"); badge.classList.remove("hidden");
+  }else{
+    img.removeAttribute("src"); img.classList.remove("show");
+    div.classList.remove("filled"); badge.classList.add("hidden");
+  }
+  refreshCaptureUI();
+}
+function setPendingPhoto(idx, blob, name){
+  state.pendingBlobs[idx]=blob;
+  state.pendingNames[idx]=name||("photo-"+(idx+1)+".jpg");
+  updateSlotPreview(idx);
+}
 function buildSlots(){
   var def=currentPresetDef(); var wrap=$("slots"); wrap.innerHTML="";
+  wrap.classList.toggle("single", def.photos===1);
   state.pendingBlobs=[null,null];
+  state.pendingNames=["",""];
+  revokeSlotUrl(0); revokeSlotUrl(1);
   for(var i=0;i<def.photos;i++){
     (function(idx){
       var div=document.createElement("div"); div.className="slot"; div.id="slot"+idx;
-      div.innerHTML='<div class="slot-head"><div class="slot-title"></div><span class="badge hidden">Added</span></div><img alt=""><div class="file-row"><label class="file-btn">Take photo<input type="file" accept="image/*" capture="environment"></label><label class="file-btn">Upload<input type="file" accept="image/*"></label></div>';
+      div.innerHTML='<div class="slot-head"><div class="slot-title"></div><span class="badge ai hidden">Added</span></div><img alt=""><div class="file-row"><label class="file-btn">Replace<input type="file" accept="image/*"></label><button class="slot-remove" type="button">Remove</button></div>';
       div.querySelector(".slot-title").textContent=def.photoLabels[idx];
       var img=div.querySelector("img"); img.alt=def.photoLabels[idx];
-      var inputs=div.querySelectorAll('input[type="file"]');
-      inputs.forEach(function(inp){
-        inp.addEventListener("change", function(){
-          if(inp.files && inp.files[0]){
-            state.pendingBlobs[idx]=inp.files[0];
-            state.pendingNames[idx]=inp.files[0].name||("photo-"+(idx+1)+".jpg");
-            img.src=URL.createObjectURL(inp.files[0]); img.classList.add("show");
-            div.classList.add("filled"); div.querySelector(".badge").classList.remove("hidden");
-          }
-        });
+      var inp=div.querySelector('input[type="file"]');
+      inp.addEventListener("change", function(){
+        if(inp.files && inp.files[0]){
+          setPendingPhoto(idx, inp.files[0], inp.files[0].name||("photo-"+(idx+1)+".jpg"));
+          hideMsg($("scanMsg"));
+        }
+        inp.value="";
+      });
+      div.querySelector(".slot-remove").addEventListener("click", function(){
+        setPendingPhoto(idx, null, "");
       });
       wrap.appendChild(div);
     })(i);
@@ -424,7 +481,159 @@ function buildSlots(){
   $("resultWrap").classList.add("hidden");
   $("ocrStatus").textContent=""; $("ocrProgress").classList.remove("show"); $("ocrBar").style.width="0%";
   hideMsg($("scanMsg"));
+  refreshCaptureUI();
 }
+function stopCamera(){
+  if(cameraStream){
+    cameraStream.getTracks().forEach(function(track){ track.stop(); });
+    cameraStream=null;
+  }
+  var video=$("cameraVideo");
+  if(video) video.srcObject=null;
+  $("cameraOverlay").classList.remove("show");
+  document.body.style.overflow="";
+  cameraBusy=false;
+}
+function updateCameraUI(){
+  var def=currentPresetDef();
+  $("cameraTitle").textContent=def.photoLabels[cameraIndex]||"Document photo";
+  $("cameraStep").textContent="Page "+(cameraIndex+1)+" of "+def.photos;
+  $("cameraCount").textContent=(cameraIndex+1)+" / "+def.photos;
+  $("cameraShutterBtn").setAttribute("aria-label", "Capture "+(def.photoLabels[cameraIndex]||"page"));
+  $("cameraRetakeBtn").disabled=cameraIndex===0 || cameraBusy;
+  var thumb=$("cameraThumb");
+  if(cameraIndex>0 && state.pendingBlobs[0]){
+    var thumbImg=$("cameraThumbImg");
+    if(thumbImg.dataset.url) URL.revokeObjectURL(thumbImg.dataset.url);
+    var url=URL.createObjectURL(state.pendingBlobs[0]);
+    thumbImg.dataset.url=url; thumbImg.src=url;
+    thumb.classList.add("show");
+  }else{
+    thumb.classList.remove("show");
+  }
+}
+async function openCamera(){
+  hideMsg($("scanMsg")); hideMsg($("cameraMsg"));
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    showMsg($("scanMsg"), "Camera is not available in this browser. Upload opened instead.");
+    startFallbackCapture(true);
+    return;
+  }
+  cameraIndex=0; cameraBusy=true;
+  $("cameraOverlay").classList.add("show");
+  document.body.style.overflow="hidden";
+  updateCameraUI();
+  $("cameraShutterBtn").disabled=true;
+  try{
+    cameraStream=await navigator.mediaDevices.getUserMedia({
+      audio:false,
+      video:{
+        facingMode:{ideal:"environment"},
+        width:{ideal:2560},
+        height:{ideal:1440}
+      }
+    });
+    var video=$("cameraVideo");
+    video.srcObject=cameraStream;
+    await video.play();
+    cameraBusy=false;
+    $("cameraShutterBtn").disabled=false;
+    updateCameraUI();
+  }catch(err){
+    stopCamera();
+    showMsg($("scanMsg"), "Camera permission was not granted. Upload opened instead.");
+    startFallbackCapture(true);
+  }
+}
+function captureCameraPhoto(){
+  if(cameraBusy || !cameraStream) return;
+  var video=$("cameraVideo");
+  if(!video.videoWidth || !video.videoHeight){
+    showMsg($("cameraMsg"), "Camera is still starting. Try again.");
+    return;
+  }
+  cameraBusy=true;
+  $("cameraShutterBtn").disabled=true;
+  hideMsg($("cameraMsg"));
+  var maxSide=2400;
+  var scale=Math.min(1, maxSide/Math.max(video.videoWidth, video.videoHeight));
+  var canvas=document.createElement("canvas");
+  canvas.width=Math.max(1, Math.round(video.videoWidth*scale));
+  canvas.height=Math.max(1, Math.round(video.videoHeight*scale));
+  var ctx=canvas.getContext("2d");
+  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  canvas.toBlob(function(blob){
+    cameraBusy=false;
+    $("cameraShutterBtn").disabled=false;
+    if(!blob){
+      showMsg($("cameraMsg"), "Capture failed. Try again.");
+      updateCameraUI();
+      return;
+    }
+    setPendingPhoto(cameraIndex, blob, "photo-"+(cameraIndex+1)+".jpg");
+    var def=currentPresetDef();
+    if(cameraIndex+1<def.photos){
+      cameraIndex++;
+      updateCameraUI();
+    }else{
+      stopCamera();
+      hideMsg($("scanMsg"));
+      $("ocrStatus").textContent=def.photos===2 ? "Both pages ready" : "Page ready";
+      $("runOcrBtn").scrollIntoView({behavior:"smooth", block:"center"});
+    }
+  }, "image/jpeg", 0.9);
+}
+function startFallbackCapture(useCamera){
+  var def=currentPresetDef();
+  fallbackCaptureIndex=0;
+  openFallbackInput(useCamera);
+}
+function openFallbackInput(useCamera){
+  var def=currentPresetDef();
+  if(fallbackCaptureIndex===null || fallbackCaptureIndex>=def.photos){
+    fallbackCaptureIndex=null;
+    refreshCaptureUI();
+    return;
+  }
+  var idx=fallbackCaptureIndex;
+  var inp=document.createElement("input");
+  inp.type="file"; inp.accept="image/*";
+  if(useCamera) inp.setAttribute("capture","environment");
+  inp.style.display="none";
+  document.body.appendChild(inp);
+  inp.addEventListener("change", function(){
+    var file=inp.files && inp.files[0];
+    inp.remove();
+    if(!file){ fallbackCaptureIndex=null; return; }
+    setPendingPhoto(idx, file, file.name||("photo-"+(idx+1)+".jpg"));
+    fallbackCaptureIndex=idx+1;
+    if(fallbackCaptureIndex<def.photos){
+      $("ocrStatus").textContent=def.photoLabels[fallbackCaptureIndex];
+      openFallbackInput(useCamera);
+    }else{
+      fallbackCaptureIndex=null;
+      hideMsg($("scanMsg"));
+      $("ocrStatus").textContent=def.photos===2 ? "Both pages ready" : "Page ready";
+    }
+  });
+  inp.click();
+}
+$("snapBtn").addEventListener("click", openCamera);
+$("uploadBtn").addEventListener("click", function(){ hideMsg($("scanMsg")); startFallbackCapture(false); });
+$("cameraShutterBtn").addEventListener("click", captureCameraPhoto);
+$("cameraCancelBtn").addEventListener("click", function(){
+  stopCamera();
+  refreshCaptureUI();
+});
+$("cameraRetakeBtn").addEventListener("click", function(){
+  if(cameraIndex>0 && !cameraBusy){
+    cameraIndex--;
+    updateCameraUI();
+  }
+});
+document.addEventListener("keydown", function(e){
+  if(e.key==="Escape" && $("cameraOverlay").classList.contains("show")) stopCamera();
+});
 $("presetSelect").addEventListener("change", function(){ state.preset=this.value; buildSlots(); });
 
 function cleanValue(v){
