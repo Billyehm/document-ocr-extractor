@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
   let maxTokens;
   if (body.action === "test") {
     messages = [{ role: "user", content: "Reply with OK" }];
-    maxTokens = 16;
+    maxTokens = 512;
   } else if (body.action === "extract") {
     const fields = cleanFields(body.fields);
     const images = cleanImages(body.images);
@@ -94,7 +94,7 @@ module.exports = async function handler(req, res) {
     }];
     for (const image of images) content.push({ type: "image_url", image_url: { url: image } });
     messages = [{ role: "user", content }];
-    maxTokens = 4096;
+    maxTokens = 8192;
   } else {
     return send(res, 400, { error: "Unknown action." });
   }
@@ -112,14 +112,21 @@ module.exports = async function handler(req, res) {
       temperature: 0,
       max_tokens: maxTokens
     });
-    const message = completion?.choices?.[0]?.message;
+    const choice = completion?.choices?.[0];
+    const message = choice?.message;
     let content = "";
     if (typeof message?.content === "string") content = message.content;
     else if (Array.isArray(message?.content)) {
-      content = message.content.map((part) => part?.text || "").join("\n");
+      content = message.content.map((part) => part?.text || part?.content || "").join("\n");
     }
-    if (!content.trim()) return send(res, 502, { error: "Empty response from AgentRouter." });
-    return send(res, 200, { content, model });
+    if (!content.trim() && typeof message?.reasoning_content === "string") content = message.reasoning_content;
+    if (!content.trim() && typeof message?.reasoning === "string") content = message.reasoning;
+    if (!content.trim() && typeof message?.refusal === "string") content = message.refusal;
+    if (!content.trim()) {
+      const finish = choice?.finish_reason ? " Finish reason: " + choice.finish_reason + "." : "";
+      return send(res, 502, { error: "Empty response from AgentRouter." + finish });
+    }
+    return send(res, 200, { content, model, finishReason: choice?.finish_reason || null });
   } catch (err) {
     const status = Number(err?.status || err?.response?.status || 502);
     const upstream = String(err?.error?.message || err?.message || "AgentRouter request failed.").slice(0, 300);
