@@ -74,6 +74,7 @@ module.exports = async function handler(req, res) {
   if (model !== ALLOWED_MODEL) return send(res, 400, { error: "Only deepseek-v4.1-flash is enabled." });
 
   let messages;
+  let responseInput;
   let maxTokens;
   if (body.action === "test") {
     messages = [{ role: "user", content: "Reply with OK" }];
@@ -94,6 +95,13 @@ module.exports = async function handler(req, res) {
     }];
     for (const image of images) content.push({ type: "image_url", image_url: { url: image } });
     messages = [{ role: "user", content }];
+    responseInput = [{
+      role: "user",
+      content: [
+        { type: "input_text", text: content[0].text },
+        ...images.map((image) => ({ type: "input_image", image_url: image, detail: "high" }))
+      ]
+    }];
     maxTokens = 8192;
   } else {
     return send(res, 400, { error: "Unknown action." });
@@ -115,34 +123,23 @@ module.exports = async function handler(req, res) {
       }
       return send(res, 200, { content: "OK", model, modelsChecked: ids.length });
     }
-    const stream = await client.chat.completions.create({
+    const response = await client.responses.create({
       model,
-      messages,
-      temperature: 0,
-      max_tokens: maxTokens,
-      stream: true
+      input: responseInput,
+      max_output_tokens: maxTokens,
+      reasoning: { effort: "low" }
     });
-    let content = "";
-    let reasoning = "";
-    let finishReason = null;
-    let chunks = 0;
-    const deltaKeys = new Set();
-    for await (const chunk of stream) {
-      chunks += 1;
-      const choice = chunk?.choices?.[0];
-      if (choice?.finish_reason) finishReason = choice.finish_reason;
-      const delta = choice?.delta || choice?.message || {};
-      Object.keys(delta).forEach((key) => deltaKeys.add(key));
-      if (typeof delta.content === "string") content += delta.content;
-      else if (Array.isArray(delta.content)) content += delta.content.map((part) => part?.text || part?.content || "").join("");
-      if (typeof delta.reasoning_content === "string") reasoning += delta.reasoning_content;
-      if (typeof delta.reasoning === "string") reasoning += delta.reasoning;
-      if (typeof delta.refusal === "string") content += delta.refusal;
+    let content = String(response?.output_text || "");
+    if (!content.trim() && Array.isArray(response?.output)) {
+      content = response.output.flatMap((item) => Array.isArray(item?.content) ? item.content : [])
+        .map((part) => part?.text || part?.refusal || "")
+        .join("");
     }
-    if (!content.trim() && reasoning.trim()) content = reasoning;
+    const finishReason = response?.status || response?.incomplete_details?.reason || null;
     if (!content.trim()) {
+      const outputTypes = Array.isArray(response?.output) ? response.output.map((item) => item?.type || "unknown").join(", ") : "none";
       return send(res, 502, {
-        error: "Empty response from AgentRouter. Finish reason: " + (finishReason || "none") + ". Chunks: " + chunks + ". Fields: " + Array.from(deltaKeys).join(", ") + "."
+        error: "Empty Responses API result from AgentRouter. Status: " + (finishReason || "none") + ". Output: " + outputTypes + "."
       });
     }
     return send(res, 200, { content, model, finishReason });

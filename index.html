@@ -40,7 +40,7 @@ h2{font-size:1.16rem;margin:0 0 10px;letter-spacing:-.02em}h3{font-size:1rem;mar
 .slots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.slots.single{grid-template-columns:1fr}.slot{border:1px dashed var(--line2);border-radius:17px;padding:13px;background:#0c1814;min-width:0}
 .slot.filled{border-style:solid;border-color:rgba(53,212,154,.55)}.slot-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.slot-title{font-weight:850;line-height:1.3}.slot img{width:100%;height:230px;object-fit:cover;border-radius:13px;margin-top:11px;background:#000;display:none}.slot img.show{display:block}
 .file-row{display:flex;gap:8px;margin-top:11px}.file-btn,.slot-remove{flex:1;display:flex;align-items:center;justify-content:center;background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:9px 10px;font-weight:800;cursor:pointer;transition:transform .09s,background .15s;text-align:center;margin:0}
-.file-btn:hover,.slot-remove:hover{background:var(--surface3)}.file-btn input{display:none}.slot-remove{color:var(--red)}
+.file-btn:hover,.slot-remove:hover{background:var(--surface3)}.file-btn input{display:none}.slot-remove{color:var(--red)}.slot-remove:disabled{opacity:.38;cursor:not-allowed;transform:none}.slot-remove:disabled:hover{background:var(--surface2)}
 .progress{height:10px;background:#0c1814;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:13px;display:none}.progress.show{display:block}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--teal2),var(--teal));width:0%;transition:width .2s}
 .status-line{font-weight:750;font-size:.9rem;color:var(--muted);margin-top:9px;min-height:1.25em;line-height:1.4}.field-row{margin-bottom:2px}.field-row label{margin-top:11px}
 .record-card{cursor:pointer;transition:transform .09s,border-color .15s}.record-card:hover{border-color:var(--line2)}.record-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
@@ -85,7 +85,7 @@ h2{font-size:1.16rem;margin:0 0 10px;letter-spacing:-.02em}h3{font-size:1rem;mar
     <label for="apiModel">Model</label>
     <input id="apiModel" class="mono" value="deepseek-v4.1-flash" autocomplete="off" spellcheck="false">
     <label for="apiKey">AgentRouter API key</label>
-    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-...">
+    <input id="apiKey" type="password" autocomplete="new-password" placeholder="" value="">
     <div id="apiMsg" class="msg"></div>
     <div class="actions">
       <button class="btn-primary" id="saveApiBtn" type="button">Save settings</button>
@@ -303,15 +303,18 @@ function refreshApiUI(){
 function loadApiSettingsForm(){
   var s=getApiSettings();
   if($("apiModel")) $("apiModel").value=s.model;
-  if($("apiKey")) $("apiKey").value=s.apiKey;
+  if($("apiKey")){ $("apiKey").value=""; $("apiKey").placeholder=""; }
   refreshApiUI();
 }
 function readApiSettingsForm(){
+  var saved=getApiSettings();
+  var typedKey=($("apiKey").value||"").trim();
+  var model=($("apiModel").value||"").trim()||DEFAULT_MODEL;
   return {
     baseUrl: DEFAULT_BASE_URL,
-    model: ($("apiModel").value||"").trim()||DEFAULT_MODEL,
-    tested: false,
-    apiKey: ($("apiKey").value||"").trim()
+    model: model,
+    tested: (!typedKey || typedKey===saved.apiKey) && model===saved.model ? saved.tested : false,
+    apiKey: typedKey || saved.apiKey
   };
 }
 function persistApiSettings(s){
@@ -324,14 +327,15 @@ $("saveApiBtn").addEventListener("click", function(){
   var s=readApiSettingsForm();
   $("apiModel").value=s.model;
   persistApiSettings(s);
+  $("apiKey").value=""; $("apiKey").placeholder="";
   $("apiStatusLine").textContent="";
   if(s.apiKey){ showMsg($("apiMsg"), "Settings saved.", "success"); }
   else { showMsg($("apiMsg"), "Settings saved. No API key set.", "success"); }
 });
 $("removeApiBtn").addEventListener("click", function(){
   hideMsg($("apiMsg"));
-  var s=readApiSettingsForm(); s.apiKey="";
-  $("apiKey").value="";
+  var s=readApiSettingsForm(); s.apiKey=""; s.tested=false;
+  $("apiKey").value=""; $("apiKey").placeholder="";
   persistApiSettings(s);
   $("apiStatusLine").textContent="";
   showMsg($("apiMsg"), "API key removed.", "success");
@@ -341,6 +345,7 @@ $("testApiBtn").addEventListener("click", async function(){
   var s=readApiSettingsForm();
   if(!s.apiKey){ showMsg($("apiMsg"), "Add an API key first."); return; }
   persistApiSettings(s);
+  $("apiKey").value=""; $("apiKey").placeholder="";
   this.disabled=true; $("apiStatusLine").textContent="Testing connection";
   try{
     var res=await fetch("/api/agentrouter", {
@@ -411,6 +416,11 @@ var cameraStream=null;
 var cameraIndex=0;
 var cameraBusy=false;
 var fallbackCaptureIndex=null;
+var extractionRunning=false;
+var lastAutoExtractionSignature="";
+var pendingVersion=0;
+var blobIds=new WeakMap();
+var nextBlobId=1;
 
 function revokeSlotUrl(idx){
   if(slotObjectUrls[idx]){ URL.revokeObjectURL(slotObjectUrls[idx]); slotObjectUrls[idx]=null; }
@@ -428,7 +438,12 @@ function refreshCaptureUI(){
     dot.className="capture-dot"+(state.pendingBlobs[d]?" done":"");
     dots.appendChild(dot);
   }
-  $("runOcrBtn").disabled=added<def.photos;
+  for(var r=0;r<def.photos;r++){
+    var slot=$("slot"+r);
+    var removeBtn=slot ? slot.querySelector(".slot-remove") : null;
+    if(removeBtn) removeBtn.disabled=!state.pendingBlobs[r];
+  }
+  $("runOcrBtn").disabled=added<def.photos || extractionRunning;
   $("runOcrBtn").textContent=added===def.photos ? "Extract text" : "Extract text";
 }
 function updateSlotPreview(idx){
@@ -446,21 +461,64 @@ function updateSlotPreview(idx){
   }
   refreshCaptureUI();
 }
+function blobSignaturePart(blob){
+  if(!blob) return "empty";
+  if(!blobIds.has(blob)) blobIds.set(blob, nextBlobId++);
+  return "blob"+blobIds.get(blob)+":"+blob.size+":"+(blob.type||"");
+}
+function currentExtractionSignature(){
+  var def=currentPresetDef();
+  var parts=[state.preset];
+  for(var i=0;i<def.photos;i++) parts.push(blobSignaturePart(state.pendingBlobs[i]));
+  if(state.preset==="custom") parts.push($("customFields") ? $("customFields").value : "");
+  return parts.join("|");
+}
+function isCaptureComplete(){
+  var def=currentPresetDef();
+  for(var i=0;i<def.photos;i++){ if(!state.pendingBlobs[i]) return false; }
+  return true;
+}
+function clearCurrentExtraction(){
+  state.currentFields={};
+  state.currentFullText="";
+  if($("fieldEditors")) $("fieldEditors").innerHTML="";
+  if($("fullTextEdit")) $("fullTextEdit").value="";
+  if($("resultWrap")) $("resultWrap").classList.add("hidden");
+}
+function maybeAutoExtract(){
+  if(extractionRunning || !isCaptureComplete()) return;
+  var signature=currentExtractionSignature();
+  if(signature===lastAutoExtractionSignature) return;
+  lastAutoExtractionSignature=signature;
+  setTimeout(function(){ extractCurrent(false); }, 0);
+}
 function setPendingPhoto(idx, blob, name){
-  state.pendingBlobs[idx]=blob;
-  state.pendingNames[idx]=name||("photo-"+(idx+1)+".jpg");
+  state.pendingBlobs[idx]=blob||null;
+  state.pendingNames[idx]=blob ? (name||("photo-"+(idx+1)+".jpg")) : "";
+  pendingVersion++;
+  clearCurrentExtraction();
+  if(!blob){
+    hideMsg($("scanMsg"));
+    $("ocrStatus").textContent="";
+    $("ocrProgress").classList.remove("show");
+    $("ocrBar").style.width="0%";
+  }
   updateSlotPreview(idx);
+  if(blob) maybeAutoExtract();
 }
 function buildSlots(){
   var def=currentPresetDef(); var wrap=$("slots"); wrap.innerHTML="";
   wrap.classList.toggle("single", def.photos===1);
   state.pendingBlobs=[null,null];
   state.pendingNames=["",""];
+  pendingVersion++;
+  lastAutoExtractionSignature="";
+  clearCurrentExtraction();
   revokeSlotUrl(0); revokeSlotUrl(1);
   for(var i=0;i<def.photos;i++){
     (function(idx){
       var div=document.createElement("div"); div.className="slot"; div.id="slot"+idx;
-      div.innerHTML='<div class="slot-head"><div class="slot-title"></div><span class="badge ai hidden">Added</span></div><img alt=""><div class="file-row"><label class="file-btn">Replace<input type="file" accept="image/*"></label><button class="slot-remove" type="button">Remove</button></div>';
+      div.innerHTML='<div class="slot-head"><div class="slot-title"></div><span class="badge ai hidden">Added</span></div><img alt=""><div class="file-row"><label class="file-btn">Replace<input type="file" accept="image/*"></label><button class="slot-remove" type="button" disabled>Remove</button></div>';
       div.querySelector(".slot-title").textContent=def.photoLabels[idx];
       var img=div.querySelector("img"); img.alt=def.photoLabels[idx];
       var inp=div.querySelector('input[type="file"]');
@@ -815,17 +873,35 @@ function defsForRecord(rec){
   var def=PRESETS[rec.preset]; return def?def.fields:[];
 }
 
-$("runOcrBtn").addEventListener("click", async function(){
+async function extractCurrent(manual){
+  if(extractionRunning) return;
   hideMsg($("scanMsg"));
   var def=currentPresetDef();
   var blobs=[]; for(var i=0;i<def.photos;i++){ if(state.pendingBlobs[i]) blobs.push(state.pendingBlobs[i]); }
-  if(blobs.length < def.photos){ showMsg($("scanMsg"), def.photos===2 ? "Add both pages before extracting." : "Add a photo before extracting."); return; }
-  if(!hasApiKey() && typeof Tesseract==="undefined"){ showMsg($("scanMsg"), "OCR could not load. Check your connection and try again."); return; }
+  if(blobs.length < def.photos){
+    if(manual) showMsg($("scanMsg"), def.photos===2 ? "Add both pages before extracting." : "Add a photo before extracting.");
+    refreshCaptureUI();
+    return;
+  }
+  if(!hasApiKey() && typeof Tesseract==="undefined"){
+    showMsg($("scanMsg"), "OCR could not load. Check your connection and try again.");
+    return;
+  }
+  var signature=currentExtractionSignature();
+  var versionAtStart=pendingVersion;
+  if(!manual) lastAutoExtractionSignature=signature;
+  extractionRunning=true;
+  refreshCaptureUI();
   $("ocrProgress").classList.add("show"); $("ocrBar").style.width="0%";
-  $("runOcrBtn").disabled=true;
+  $("ocrStatus").textContent="Extracting";
   try{
     var defs=getFieldDefs();
     var result=await runExtraction(blobs, defs, $("ocrBar"), $("ocrStatus"));
+    if(versionAtStart!==pendingVersion || signature!==currentExtractionSignature()){
+      clearCurrentExtraction();
+      $("ocrStatus").textContent=isCaptureComplete() ? (def.photos===2 ? "Both pages ready" : "Page ready") : "";
+      return;
+    }
     state.currentFullText=result.fullText;
     state.currentFields=result.fields;
     renderFieldEditors($("fieldEditors"), state.currentFields, defs, "new");
@@ -835,10 +911,17 @@ $("runOcrBtn").addEventListener("click", async function(){
     if(result.aiError){ showMsg($("scanMsg"), "AI extraction failed ("+result.aiError+"). Browser OCR was used instead.", "success"); }
     $("resultWrap").scrollIntoView({behavior:"smooth", block:"start"});
   }catch(err){
-    showMsg($("scanMsg"), hasApiKey() ? "Extraction failed. Check the API settings and connection, or try a clearer photo." : "OCR failed. Try a clearer photo.");
-    $("ocrStatus").textContent="";
-  }finally{ $("runOcrBtn").disabled=false; }
-});
+    if(versionAtStart===pendingVersion){
+      showMsg($("scanMsg"), hasApiKey() ? "Extraction failed. Check the API settings and connection, or try a clearer photo." : "OCR failed. Try a clearer photo.");
+      $("ocrStatus").textContent="";
+    }
+  }finally{
+    extractionRunning=false;
+    refreshCaptureUI();
+    if(isCaptureComplete() && currentExtractionSignature()!==signature) maybeAutoExtract();
+  }
+}
+$("runOcrBtn").addEventListener("click", function(){ extractCurrent(true); });
 
 $("clearScanBtn").addEventListener("click", function(){ buildSlots(); });
 
