@@ -106,27 +106,46 @@ module.exports = async function handler(req, res) {
       timeout: 55000,
       maxRetries: 0
     });
-    const completion = await client.chat.completions.create({
+    if (body.action === "test") {
+      const models = await client.models.list();
+      const ids = [];
+      for await (const item of models) ids.push(item.id);
+      if (ids.length && !ids.includes(model)) {
+        return send(res, 502, { error: "AgentRouter accepted the key, but " + model + " is not available on it." });
+      }
+      return send(res, 200, { content: "OK", model, modelsChecked: ids.length });
+    }
+    const stream = await client.chat.completions.create({
       model,
       messages,
       temperature: 0,
-      max_tokens: maxTokens
+      max_tokens: maxTokens,
+      stream: true
     });
-    const choice = completion?.choices?.[0];
-    const message = choice?.message;
     let content = "";
-    if (typeof message?.content === "string") content = message.content;
-    else if (Array.isArray(message?.content)) {
-      content = message.content.map((part) => part?.text || part?.content || "").join("\n");
+    let reasoning = "";
+    let finishReason = null;
+    let chunks = 0;
+    const deltaKeys = new Set();
+    for await (const chunk of stream) {
+      chunks += 1;
+      const choice = chunk?.choices?.[0];
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      const delta = choice?.delta || choice?.message || {};
+      Object.keys(delta).forEach((key) => deltaKeys.add(key));
+      if (typeof delta.content === "string") content += delta.content;
+      else if (Array.isArray(delta.content)) content += delta.content.map((part) => part?.text || part?.content || "").join("");
+      if (typeof delta.reasoning_content === "string") reasoning += delta.reasoning_content;
+      if (typeof delta.reasoning === "string") reasoning += delta.reasoning;
+      if (typeof delta.refusal === "string") content += delta.refusal;
     }
-    if (!content.trim() && typeof message?.reasoning_content === "string") content = message.reasoning_content;
-    if (!content.trim() && typeof message?.reasoning === "string") content = message.reasoning;
-    if (!content.trim() && typeof message?.refusal === "string") content = message.refusal;
+    if (!content.trim() && reasoning.trim()) content = reasoning;
     if (!content.trim()) {
-      const finish = choice?.finish_reason ? " Finish reason: " + choice.finish_reason + "." : "";
-      return send(res, 502, { error: "Empty response from AgentRouter." + finish });
+      return send(res, 502, {
+        error: "Empty response from AgentRouter. Finish reason: " + (finishReason || "none") + ". Chunks: " + chunks + ". Fields: " + Array.from(deltaKeys).join(", ") + "."
+      });
     }
-    return send(res, 200, { content, model, finishReason: choice?.finish_reason || null });
+    return send(res, 200, { content, model, finishReason });
   } catch (err) {
     const status = Number(err?.status || err?.response?.status || 502);
     const upstream = String(err?.error?.message || err?.message || "AgentRouter request failed.").slice(0, 300);
