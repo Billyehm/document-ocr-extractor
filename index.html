@@ -38,10 +38,7 @@ textarea{resize:vertical;line-height:1.5}
 label{display:block;font-weight:700;font-size:.92rem;margin:14px 0 6px}
 .mono{font-family:"IBM Plex Mono",monospace;font-size:.85rem}
 .wrap{max-width:760px;margin:0 auto;padding:16px 16px 40px}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 14px}
-.topbar .user{font-weight:800;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px;transition:transform .08s ease}
-h1{font-size:1.55rem;line-height:1.15;margin:6px 0 4px;letter-spacing:-.02em}
 h2{font-size:1.15rem;margin:0 0 10px;letter-spacing:-.01em}
 h3{font-size:1rem;margin:0 0 6px}
 .msg{border-radius:12px;padding:11px 12px;font-weight:700;font-size:.92rem;margin:10px 0;display:none}
@@ -90,43 +87,11 @@ h3{font-size:1rem;margin:0 0 6px}
 .hidden{display:none !important}
 .empty{ text-align:center;padding:28px 10px;color:var(--muted)}
 .divider{height:1px;background:var(--line);margin:16px 0}
-.auth-wrap{max-width:420px;margin:0 auto;padding:28px 16px 40px}
-.logo-mark{width:52px;height:52px;border-radius:14px;background:var(--teal);display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;font-weight:800}
 </style>
 </head>
 <body>
 
-<div id="authView" class="auth-wrap">
-  <div class="logo-mark">Aa</div>
-  <h1 id="authTitle">Create account</h1>
-  <div id="authMsg" class="msg"></div>
-
-  <form id="createForm">
-    <label for="cUser">Username</label>
-    <input id="cUser" autocomplete="username" required>
-    <label for="cPass">Password</label>
-    <input id="cPass" type="password" autocomplete="new-password" required>
-    <label for="cPass2">Confirm password</label>
-    <input id="cPass2" type="password" autocomplete="new-password" required>
-    <div style="height:16px"></div>
-    <button class="btn-primary" type="submit">Create account</button>
-  </form>
-
-  <form id="loginForm" class="hidden">
-    <label for="lUser">Username</label>
-    <input id="lUser" autocomplete="username" required>
-    <label for="lPass">Password</label>
-    <input id="lPass" type="password" autocomplete="current-password" required>
-    <div style="height:16px"></div>
-    <button class="btn-primary" type="submit">Login</button>
-  </form>
-</div>
-
-<div id="appView" class="wrap hidden">
-  <div class="topbar">
-    <div class="user" id="currentUser"></div>
-    <button class="btn-ghost btn-small" id="logoutBtn" type="button">Logout</button>
-  </div>
+<div id="appView" class="wrap">
 
   <div class="card" id="apiCard">
     <div class="card-head">
@@ -222,8 +187,6 @@ h3{font-size:1rem;margin:0 0 6px}
 </div>
 
 <script>
-var AUTH_KEY = "ocr_shareable_auth_v1";
-var SESSION_KEY = "ocr_shareable_session_v1";
 var API_SETTINGS_KEY = "ocr_shareable_agentrouter_v1";
 var DEFAULT_BASE_URL = "https://agentrouter.org/v1";
 var DEFAULT_MODEL = "deepseek-v4.1-flash";
@@ -299,21 +262,6 @@ function $(id){ return document.getElementById(id); }
 function showMsg(el, text, type){ el.textContent = text; el.className = "msg show " + (type||"error"); }
 function hideMsg(el){ el.className = "msg"; el.textContent=""; }
 
-function randomSalt(){
-  var arr = new Uint8Array(16); crypto.getRandomValues(arr);
-  return Array.from(arr).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
-}
-async function hashText(text){
-  if(window.crypto && crypto.subtle){
-    var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
-  }
-  var h=0; for(var i=0;i<text.length;i++){ h=((h<<5)-h+text.charCodeAt(i))|0; } return "fallback"+h;
-}
-function getAuth(){ try{ var raw=localStorage.getItem(AUTH_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
-function setAuth(obj){ localStorage.setItem(AUTH_KEY, JSON.stringify(obj)); }
-function isLoggedIn(){ return sessionStorage.getItem(SESSION_KEY)==="1"; }
-
 function normalizeBaseUrl(v){
   var s=(v||"").trim().replace(/\/+$/,"");
   if(!s) s=DEFAULT_BASE_URL;
@@ -362,48 +310,6 @@ function persistApiSettings(s){
   try{ localStorage.setItem(API_SETTINGS_KEY, JSON.stringify(s)); }catch(e){}
   refreshApiUI();
 }
-
-function refreshAuthView(){
-  var auth = getAuth();
-  if(auth && auth.username){
-    $("authTitle").textContent = "Login";
-    $("createForm").classList.add("hidden");
-    $("loginForm").classList.remove("hidden");
-  } else {
-    $("authTitle").textContent = "Create account";
-    $("createForm").classList.remove("hidden");
-    $("loginForm").classList.add("hidden");
-  }
-}
-function enterApp(){
-  var auth = getAuth();
-  $("currentUser").textContent = auth ? auth.username : "";
-  $("authView").classList.add("hidden");
-  $("appView").classList.remove("hidden");
-  loadApiSettingsForm();
-  loadRecords();
-}
-function showAuth(){ $("appView").classList.add("hidden"); $("authView").classList.remove("hidden"); refreshAuthView(); }
-
-$("createForm").addEventListener("submit", async function(e){
-  e.preventDefault(); hideMsg($("authMsg"));
-  var u = $("cUser").value.trim(); var p = $("cPass").value; var p2 = $("cPass2").value;
-  if(!u || !p){ showMsg($("authMsg"), "Username and password are required."); return; }
-  if(p.length < 4){ showMsg($("authMsg"), "Password must be at least 4 characters."); return; }
-  if(p !== p2){ showMsg($("authMsg"), "Passwords do not match."); return; }
-  var salt = randomSalt(); var hash = await hashText(salt + ":" + p);
-  setAuth({username:u, salt:salt, hash:hash, createdAt:Date.now()});
-  sessionStorage.setItem(SESSION_KEY,"1"); enterApp();
-});
-$("loginForm").addEventListener("submit", async function(e){
-  e.preventDefault(); hideMsg($("authMsg"));
-  var auth = getAuth(); if(!auth){ showMsg($("authMsg"), "No account found on this browser."); return; }
-  var u = $("lUser").value.trim(); var p = $("lPass").value;
-  var hash = await hashText(auth.salt + ":" + p);
-  if(u !== auth.username || hash !== auth.hash){ showMsg($("authMsg"), "Username or password is incorrect."); return; }
-  sessionStorage.setItem(SESSION_KEY,"1"); enterApp();
-});
-$("logoutBtn").addEventListener("click", function(){ sessionStorage.removeItem(SESSION_KEY); showAuth(); });
 
 $("saveApiBtn").addEventListener("click", function(){
   hideMsg($("apiMsg"));
@@ -920,8 +826,7 @@ $("deleteBtn").addEventListener("click", async function(){
   await idbDelete(rec.id); state.detailId=null; $("detailWrap").classList.add("hidden"); await loadRecords();
 });
 
-buildPresetSelect(); buildSlots(); refreshAuthView(); loadApiSettingsForm();
-if(isLoggedIn() && getAuth()) enterApp();
+buildPresetSelect(); buildSlots(); loadApiSettingsForm(); loadRecords();
 </script>
 </body>
 </html>

@@ -1,12 +1,18 @@
 # Document OCR Extractor
 
-Static document OCR extractor for patient folders and other documents.
+Snap a document or patient folder, extract selected fields, save scans in the browser, and download a ZIP.
 
-- Local username and password gate
-- Two-snap patient folder workflow
-- AgentRouter DeepSeek V4.1 Flash extraction when an API key is saved in the browser
-- Browser OCR fallback
-- Scanned and Imported folders stored locally in IndexedDB
-- ZIP download with snapped images and details.txt
+## Run locally
 
-The AgentRouter API key is entered in the app settings and saved only in that browser. No API key is stored in this repository.
+Open `index.html` in a browser, or serve the folder with any static file server.
+
+## AI extraction
+
+The app can use AgentRouter with DeepSeek V4.1 Flash for extraction. Open the API settings card in the app, paste your own AgentRouter API key, save it, and test the connection. The key is stored only in that browser's local storage. Without a key, the app falls back to browser OCR.
+
+Base URL: `https://agentrouter.org/v1`
+Model: `deepseek-v4.1-flash`
+
+## Deploy
+
+Static site. Deploy the folder as-is on Vercel or any static host. No build step.
